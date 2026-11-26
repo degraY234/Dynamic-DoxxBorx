@@ -8,17 +8,25 @@ const { pathToFileURL } = require('url');
 // Allow immediate audio/video autoplay without requiring extra user gestures
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
-// Local directory for full-length cached songs
+// Zero-Disk-Usage Mode: Clean up any old residual cached files on startup
 const audioCacheDir = path.join(__dirname, 'audio_cache');
-try {
-  if (!fs.existsSync(audioCacheDir)) {
-    fs.mkdirSync(audioCacheDir, { recursive: true });
-  }
-} catch (e) {}
+function purgeAudioCacheDir() {
+  try {
+    if (fs.existsSync(audioCacheDir)) {
+      for (const file of fs.readdirSync(audioCacheDir)) {
+        try {
+          fs.unlinkSync(path.join(audioCacheDir, file));
+        } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
+purgeAudioCacheDir();
 
 const localYtDlp = path.join(__dirname, 'yt-dlp.exe');
 const ytDlpBin = fs.existsSync(localYtDlp) ? localYtDlp : 'yt-dlp';
 
+// In-Memory RAM Cache only (Stores stream URLs in RAM, 0 MB disk space used!)
 const fullAudioCache = new Map();
 const inFlightDownloads = new Map();
 
@@ -202,7 +210,11 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
         return streamResult;
       }
 
-      // 2. Fallback to local file download (YouTube / SoundCloud)
+      // 2. Fallback to local file download (ONLY if direct stream URL wasn't available, and auto-clean previous files so max 1 temp file ever exists)
+      purgeAudioCacheDir();
+      if (!fs.existsSync(audioCacheDir)) {
+        fs.mkdirSync(audioCacheDir, { recursive: true });
+      }
       let ok = false;
       if (isDirectUrl) {
         ok = await runLocalDownload(key);
@@ -411,6 +423,7 @@ if (!gotTheLock) {
   app.whenReady().then(createWindow);
 
   app.on('window-all-closed', () => {
+    purgeAudioCacheDir();
     if (process.platform !== 'darwin') {
       app.quit();
     }
