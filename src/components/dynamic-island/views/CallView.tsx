@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Phone, PhoneOff, Mic, MicOff, Volume2 } from 'lucide-react';
+import { Phone, PhoneOff, Mic, MicOff, Volume2, Swords } from 'lucide-react';
 import { useIslandContext } from '../IslandController';
 
 export const CallView: React.FC = () => {
@@ -11,7 +11,10 @@ export const CallView: React.FC = () => {
     toggleMuteCall,
     toggleSpeakerCall,
     isExpanded,
+    theme,
   } = useIslandContext();
+
+  const isPixel = theme === 'pixel-arcade' || theme === 'pixel-gameboy';
 
   const formatCallTime = (totalSeconds: number) => {
     const mins = Math.floor(totalSeconds / 60);
@@ -22,34 +25,36 @@ export const CallView: React.FC = () => {
   // COMPACT VIEW
   if (!isExpanded) {
     return (
-      <div className="flex items-center justify-between w-full h-full px-3 select-none">
+      <div className={`flex items-center justify-between w-full h-full px-3 select-none ${isPixel ? 'font-pixel' : ''}`}>
         <div className="flex items-center gap-2">
           <div className="relative">
             <motion.div
               animate={{ scale: [1, 1.25, 1], opacity: [0.8, 0.2, 0.8] }}
               transition={{ duration: 1.6, repeat: Infinity }}
-              className={`absolute -inset-1 rounded-full ${
-                call.status === 'incoming' ? 'bg-emerald-500' : 'bg-blue-500'
-              }`}
+              className={`absolute -inset-1 ${
+                isPixel ? 'rounded-none' : 'rounded-full'
+              } ${call.status === 'incoming' ? 'bg-emerald-500' : 'bg-cyan-500'}`}
             />
             <div
-              className={`relative w-5 h-5 rounded-full flex items-center justify-center ${
-                call.status === 'incoming' ? 'bg-emerald-500' : 'bg-blue-500'
-              } text-white shadow-sm`}
+              className={`relative w-5 h-5 ${
+                isPixel ? 'rounded-none border border-black' : 'rounded-full'
+              } flex items-center justify-center ${
+                call.status === 'incoming' ? 'bg-emerald-500' : 'bg-cyan-500'
+              } text-black shadow-sm`}
             >
               <Phone className="w-2.5 h-2.5 fill-current" />
             </div>
           </div>
-          <span className="text-xs font-medium text-white truncate max-w-[90px]">
+          <span className={`truncate max-w-[95px] ${isPixel ? 'text-[8px] text-yellow-300' : 'text-xs font-medium text-white'}`}>
             {call.callerName}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 font-mono text-[11px] text-neutral-300">
+        <div className={`flex items-center gap-1.5 font-mono text-[10px] ${isPixel ? 'text-[8px] text-emerald-400' : 'text-neutral-300'}`}>
           {call.status === 'active' ? (
             formatCallTime(call.durationSeconds)
           ) : (
-            <span className="text-emerald-400 font-sans text-xs">Calling...</span>
+            <span className="text-emerald-400">CALL...</span>
           )}
         </div>
       </div>
@@ -58,124 +63,108 @@ export const CallView: React.FC = () => {
 
   // EXPANDED VIEW
   return (
-    <div className="w-full flex flex-col justify-between p-5 text-white select-none">
-      {/* Caller Info Header */}
-      <div className="flex items-center justify-between gap-3">
+    <div className={`w-full flex flex-col justify-between p-5 text-white select-none ${isPixel ? 'font-pixel' : ''}`}>
+      <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="relative shrink-0">
-            <motion.div
-              animate={
-                call.status === 'incoming'
-                  ? { scale: [1, 1.15, 1], opacity: [0.5, 0.1, 0.5] }
-                  : {}
-              }
-              transition={{ duration: 1.5, repeat: Infinity }}
-              className="absolute -inset-1.5 rounded-full bg-emerald-500/40 blur-sm"
-            />
+          <div className={`relative shrink-0 w-14 h-14 ${isPixel ? 'rounded-none border-2 border-black bg-neutral-900 shadow-[3px_3px_0_#000]' : 'rounded-full overflow-hidden border-2 border-white/20'}`}>
             <img
               src={call.callerAvatar}
               alt={call.callerName}
-              className="relative w-14 h-14 rounded-full object-cover border-2 border-white/20 shadow-md"
+              className="w-full h-full object-cover"
             />
+            {call.status === 'incoming' && (
+              <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-400 border border-black animate-ping" />
+            )}
           </div>
 
           <div className="flex flex-col min-w-0">
-            <h4 className="font-semibold text-lg leading-tight truncate tracking-tight text-white">
+            <span className={`flex items-center gap-1 ${isPixel ? 'text-[8px] text-pink-400' : 'text-xs text-neutral-400'}`}>
+              {call.status === 'incoming' ? (
+                <>
+                  <Swords className="w-3 h-3 text-amber-400" />
+                  <span>INCOMING DUEL / CALL</span>
+                </>
+              ) : (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>CONNECTED</span>
+                </>
+              )}
+            </span>
+            <h4 className={`truncate mt-0.5 ${isPixel ? 'text-xs text-yellow-300' : 'font-bold text-base'}`}>
               {call.callerName}
             </h4>
-            <p className="text-xs text-neutral-400 truncate mt-0.5">
-              {call.callerNumber || 'Mobile'}
-            </p>
-            <div className="flex items-center gap-1.5 mt-1">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  call.status === 'active' ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-amber-400 animate-pulse'
-                }`}
-              />
-              <span className="text-xs font-mono text-neutral-300">
-                {call.status === 'active'
-                  ? formatCallTime(call.durationSeconds)
-                  : 'Incoming iPhone Call...'}
-              </span>
-            </div>
+            <span className={`font-mono mt-0.5 ${isPixel ? 'text-[8px] text-cyan-300' : 'text-xs text-neutral-400'}`}>
+              {call.status === 'active' ? formatCallTime(call.durationSeconds) : call.callerNumber}
+            </span>
           </div>
+        </div>
+
+        {/* Status Badge */}
+        <div className="shrink-0 flex flex-col items-end gap-1">
+          <span className={`px-2 py-1 text-[9px] ${isPixel ? 'bg-black border border-neutral-700 text-emerald-400' : 'rounded-full bg-white/10 text-neutral-300'}`}>
+            {call.status === 'incoming' ? 'ALERT' : 'ACTIVE'}
+          </span>
         </div>
       </div>
 
-      {/* Call Action Controls */}
-      <div className="mt-5 flex items-center justify-around gap-4 pt-2 border-t border-white/10">
+      {/* Action Controls */}
+      <div className="mt-4 flex items-center justify-around gap-3 pt-3 border-t border-white/10">
         {call.status === 'incoming' ? (
           <>
             <button
               onClick={endCall}
-              className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+              className={`flex-1 py-2.5 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-500 text-white font-semibold ${
+                isPixel
+                  ? 'border-2 border-black shadow-[3px_3px_0_#000] active:translate-y-1 active:shadow-none text-[9px]'
+                  : 'rounded-full active:scale-95 text-xs'
+              }`}
             >
-              <div className="w-14 h-14 rounded-full bg-red-500/90 text-white flex items-center justify-center shadow-lg shadow-red-500/30 group-hover:bg-red-500 transition-colors">
-                <PhoneOff className="w-6 h-6 fill-current" />
-              </div>
-              <span className="text-xs text-neutral-400">Decline</span>
+              <PhoneOff className="w-4 h-4" />
+              <span>DECLINE</span>
             </button>
-
             <button
               onClick={acceptCall}
-              className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+              className={`flex-1 py-2.5 flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-black font-bold ${
+                isPixel
+                  ? 'border-2 border-black shadow-[3px_3px_0_#000] active:translate-y-1 active:shadow-none text-[9px]'
+                  : 'rounded-full active:scale-95 text-xs text-white'
+              }`}
             >
-              <div className="w-14 h-14 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30 group-hover:bg-emerald-400 transition-colors">
-                <Phone className="w-6 h-6 fill-current" />
-              </div>
-              <span className="text-xs text-neutral-400">Accept</span>
+              <Phone className="w-4 h-4 fill-current" />
+              <span>ANSWER</span>
             </button>
           </>
         ) : (
           <>
             <button
               onClick={toggleMuteCall}
-              className={`flex flex-col items-center gap-1.5 group active:scale-95 transition-transform ${
-                call.isMuted ? 'text-white' : 'text-neutral-400'
-              }`}
+              className={`p-2.5 flex items-center justify-center ${
+                call.isMuted ? 'bg-red-500/20 text-red-400 border border-red-500/40' : 'bg-neutral-800 text-neutral-300'
+              } ${isPixel ? 'border border-black shadow-[2px_2px_0_#000]' : 'rounded-full'}`}
+              title="Toggle Mute"
             >
-              <div
-                className={`w-12 h-12 rounded-full flex items-center justify-center border transition-all ${
-                  call.isMuted
-                    ? 'bg-white text-black border-white shadow-md'
-                    : 'bg-neutral-800/80 border-white/10 text-white hover:bg-neutral-700'
-                }`}
-              >
-                {call.isMuted ? (
-                  <MicOff className="w-5 h-5" />
-                ) : (
-                  <Mic className="w-5 h-5" />
-                )}
-              </div>
-              <span className="text-[11px]">{call.isMuted ? 'Muted' : 'Mute'}</span>
+              {call.isMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
             </button>
-
             <button
               onClick={toggleSpeakerCall}
-              className={`flex flex-col items-center gap-1.5 group active:scale-95 transition-transform ${
-                call.isSpeaker ? 'text-white' : 'text-neutral-400'
-              }`}
+              className={`p-2.5 flex items-center justify-center ${
+                call.isSpeaker ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40' : 'bg-neutral-800 text-neutral-300'
+              } ${isPixel ? 'border border-black shadow-[2px_2px_0_#000]' : 'rounded-full'}`}
+              title="Toggle Speaker"
             >
-              <div
-                className={`w-12 h-12 rounded-full flex items-center justify-center border transition-all ${
-                  call.isSpeaker
-                    ? 'bg-white text-black border-white shadow-md'
-                    : 'bg-neutral-800/80 border-white/10 text-white hover:bg-neutral-700'
-                }`}
-              >
-                <Volume2 className="w-5 h-5" />
-              </div>
-              <span className="text-[11px]">Speaker</span>
+              <Volume2 className="w-4 h-4" />
             </button>
-
             <button
               onClick={endCall}
-              className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+              className={`px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold flex items-center gap-2 ${
+                isPixel
+                  ? 'border-2 border-black shadow-[3px_3px_0_#000] active:translate-y-1 text-[9px]'
+                  : 'rounded-full active:scale-95 text-xs'
+              }`}
             >
-              <div className="w-12 h-12 rounded-full bg-red-500 text-white flex items-center justify-center shadow-lg shadow-red-500/30 hover:bg-red-600 transition-colors">
-                <PhoneOff className="w-5 h-5 fill-current" />
-              </div>
-              <span className="text-[11px] text-red-400">End</span>
+              <PhoneOff className="w-4 h-4" />
+              <span>END CALL</span>
             </button>
           </>
         )}

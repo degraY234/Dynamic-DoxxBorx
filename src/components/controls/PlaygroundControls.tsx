@@ -1,19 +1,13 @@
 import React from 'react';
 import {
   Music,
-  PhoneCall,
   Timer,
-  Zap,
-  Share2,
-  Bell,
   Minimize2,
   Maximize2,
-  RotateCcw,
-  Sliders,
   Sparkles,
+  Gamepad2,
 } from 'lucide-react';
 import { useIslandContext } from '../dynamic-island/IslandController';
-import { Slider } from '../ui/Slider';
 import { IslandMode } from '../../types/island';
 
 export const PlaygroundControls: React.FC = () => {
@@ -22,234 +16,161 @@ export const PlaygroundControls: React.FC = () => {
     setMode,
     isExpanded,
     setIsExpanded,
-    springConfig,
-    setSpringConfig,
-    triggerCharging,
-    triggerAirDrop,
-    triggerNotification,
+    theme,
+    audio,
   } = useIslandContext();
+
+  const isPixel = theme === 'pixel-arcade' || theme === 'pixel-gameboy';
 
   const modes: { id: IslandMode; label: string; icon: React.ReactNode; color: string }[] = [
     { id: 'idle', label: 'Idle Notch', icon: <Minimize2 className="w-4 h-4" />, color: 'text-neutral-400' },
-    { id: 'music', label: 'Music Player', icon: <Music className="w-4 h-4" />, color: 'text-pink-400' },
-    { id: 'call', label: 'Voice Call', icon: <PhoneCall className="w-4 h-4" />, color: 'text-emerald-400' },
-    { id: 'timer', label: 'Timer / Clock', icon: <Timer className="w-4 h-4" />, color: 'text-amber-400' },
-    { id: 'battery', label: 'MagSafe Charge', icon: <Zap className="w-4 h-4" />, color: 'text-emerald-400' },
-    { id: 'airdrop', label: 'AirDrop Transfer', icon: <Share2 className="w-4 h-4" />, color: 'text-blue-400' },
-    { id: 'notification', label: 'Notifications', icon: <Bell className="w-4 h-4" />, color: 'text-purple-400' },
-  ];
-
-  const presets = [
-    { name: 'Apple Native', stiffness: 420, damping: 32, mass: 0.8 },
-    { name: 'Snappy & Fast', stiffness: 600, damping: 38, mass: 0.7 },
-    { name: 'Playful Bounce', stiffness: 320, damping: 20, mass: 1 },
-    { name: 'Slow Elegance', stiffness: 180, damping: 24, mass: 1.2 },
+    { id: 'music', label: 'Music Stream & Synth', icon: <Music className="w-4 h-4" />, color: 'text-pink-400' },
+    { id: 'timer', label: 'Arcade Timer', icon: <Timer className="w-4 h-4" />, color: 'text-amber-400' },
   ];
 
   return (
-    <div className="w-full flex flex-col gap-6 p-6 rounded-3xl glass-panel shadow-2xl text-white">
+    <div className={`w-full flex flex-col gap-6 p-6 rounded-3xl glass-panel shadow-2xl text-white ${isPixel ? 'font-pixel' : ''}`}>
       {/* Title & Quick Expansion Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
         <div>
-          <h3 className="text-lg font-bold tracking-tight flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-blue-400" />
-            Interactive Island Controller
+          <h3 className={`font-bold tracking-tight flex items-center gap-2 ${isPixel ? 'text-xs text-pink-400' : 'text-lg'}`}>
+            <Sparkles className="w-5 h-5 text-cyan-400" />
+            Dynamic Island Controller
           </h3>
-          <p className="text-xs text-neutral-400 mt-0.5">
-            Switch modes, customize spring kinetics, or trigger instant iOS events.
+          <p className={`text-neutral-400 mt-1 ${isPixel ? 'text-[8px]' : 'text-xs'}`}>
+            Interactive Widgets, Real Chiptune Audio Synth, and Retro SFX Soundboard.
           </p>
         </div>
 
         <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold tracking-wide uppercase transition-all active:scale-95 border border-white/10"
+          onClick={() => {
+            audio.playPixelClick();
+            setIsExpanded(!isExpanded);
+          }}
+          className={`flex items-center gap-2 px-4 py-2 transition-all ${
+            isPixel
+              ? 'border-2 border-black bg-neutral-900 shadow-[2px_2px_0_#000] active:translate-y-1 text-[8px]'
+              : 'rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold uppercase active:scale-95 border border-white/10'
+          }`}
         >
           {isExpanded ? (
             <>
               <Minimize2 className="w-4 h-4 text-amber-400" />
-              <span>Collapse Island</span>
+              <span>COLLAPSE ISLAND</span>
             </>
           ) : (
             <>
               <Maximize2 className="w-4 h-4 text-emerald-400" />
-              <span>Expand Island</span>
+              <span>EXPAND ISLAND</span>
             </>
           )}
         </button>
       </div>
 
+      {/* 8-Bit Pixel Game SFX Soundboard */}
+      <div className="flex flex-col gap-2.5 p-4 rounded-2xl bg-black/40 border border-white/5">
+        <div className="flex items-center justify-between">
+          <span className={`flex items-center gap-1.5 text-pink-400 font-semibold tracking-wider uppercase ${isPixel ? 'text-[8px]' : 'text-xs'}`}>
+            <Gamepad2 className="w-4 h-4 text-pink-400" />
+            8-Bit Pixel Game Soundboard (Test Sound Effects)
+          </span>
+          <span className="text-[9px] text-cyan-300 font-mono">WEB AUDIO SYNTH</span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 mt-1">
+          <button
+            onClick={() => audio.playPixelCoin()}
+            className={`p-2.5 flex items-center justify-center gap-1.5 bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300 border border-yellow-500/40 transition-all ${
+              isPixel ? 'border-2 border-black shadow-[2px_2px_0_#000] active:translate-y-0.5 text-[8px]' : 'rounded-xl text-xs'
+            }`}
+          >
+            <span>🪙 Coin (+100)</span>
+          </button>
+
+          <button
+            onClick={() => audio.playPixelLaser()}
+            className={`p-2.5 flex items-center justify-center gap-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 transition-all ${
+              isPixel ? 'border-2 border-black shadow-[2px_2px_0_#000] active:translate-y-0.5 text-[8px]' : 'rounded-xl text-xs'
+            }`}
+          >
+            <span>⚡ Laser Zap</span>
+          </button>
+
+          <button
+            onClick={() => audio.playPixelPowerUp()}
+            className={`p-2.5 flex items-center justify-center gap-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 transition-all ${
+              isPixel ? 'border-2 border-black shadow-[2px_2px_0_#000] active:translate-y-0.5 text-[8px]' : 'rounded-xl text-xs'
+            }`}
+          >
+            <span>🍄 1-UP / Power</span>
+          </button>
+
+          <button
+            onClick={() => audio.playPixelJump()}
+            className={`p-2.5 flex items-center justify-center gap-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 transition-all ${
+              isPixel ? 'border-2 border-black shadow-[2px_2px_0_#000] active:translate-y-0.5 text-[8px]' : 'rounded-xl text-xs'
+            }`}
+          >
+            <span>🦘 Retro Jump</span>
+          </button>
+
+          <button
+            onClick={() => audio.playPixelVictory()}
+            className={`p-2.5 flex items-center justify-center gap-1.5 bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 border border-pink-500/40 transition-all ${
+              isPixel ? 'border-2 border-black shadow-[2px_2px_0_#000] active:translate-y-0.5 text-[8px]' : 'rounded-xl text-xs'
+            }`}
+          >
+            <span>🏆 Victory Jingle</span>
+          </button>
+
+          <button
+            onClick={() => audio.playPixelSelect()}
+            className={`p-2.5 flex items-center justify-center gap-1.5 bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 transition-all ${
+              isPixel ? 'border-2 border-black shadow-[2px_2px_0_#000] active:translate-y-0.5 text-[8px]' : 'rounded-xl text-xs'
+            }`}
+          >
+            <span>🎯 Cursor Select</span>
+          </button>
+        </div>
+      </div>
+
       {/* Mode Switches */}
       <div className="flex flex-col gap-2.5">
-        <span className="text-xs font-semibold text-neutral-400 tracking-wider uppercase">
-          Dynamic States & Widgets
+        <span className={`font-semibold text-neutral-400 tracking-wider uppercase ${isPixel ? 'text-[8px] text-cyan-300' : 'text-xs'}`}>
+          Active Island Widgets
         </span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {modes.map((m) => {
             const isActive = mode === m.id;
             return (
               <button
                 key={m.id}
                 onClick={() => setMode(m.id)}
-                className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition-all text-center gap-2 ${
-                  isActive
-                    ? 'bg-blue-600/30 border-blue-500/60 shadow-lg shadow-blue-500/10 scale-105'
-                    : 'bg-neutral-900/60 border-white/5 hover:border-white/15 hover:bg-neutral-800/70 text-neutral-400 hover:text-white'
+                className={`flex flex-col items-center justify-center p-3 border transition-all text-center gap-2 ${
+                  isPixel
+                    ? isActive
+                      ? 'bg-pink-500 text-black border-2 border-black shadow-[3px_3px_0_#000] text-[8px]'
+                      : 'bg-neutral-900 border border-neutral-700 text-neutral-300 hover:text-white shadow-[2px_2px_0_#000] text-[8px]'
+                    : isActive
+                    ? 'rounded-2xl bg-blue-600/30 border-blue-500/60 shadow-lg shadow-blue-500/10 scale-105'
+                    : 'rounded-2xl bg-neutral-900/60 border-white/5 hover:border-white/15 hover:bg-neutral-800/70 text-neutral-400 hover:text-white'
                 }`}
               >
                 <div
-                  className={`p-2 rounded-xl transition-colors ${
-                    isActive ? 'bg-blue-500 text-white' : 'bg-neutral-800 text-neutral-300'
+                  className={`p-2 transition-colors ${
+                    isPixel
+                      ? isActive ? 'bg-black text-pink-400' : 'bg-neutral-800 text-neutral-300'
+                      : isActive ? 'rounded-xl bg-blue-500 text-white' : 'rounded-xl bg-neutral-800 text-neutral-300'
                   }`}
                 >
                   {m.icon}
                 </div>
-                <span className="text-xs font-medium leading-none tracking-tight">
+                <span className="font-medium leading-none tracking-tight">
                   {m.label}
                 </span>
               </button>
             );
           })}
-        </div>
-      </div>
-
-      {/* Quick Scenarios & Preset Triggers */}
-      <div className="flex flex-col gap-2.5">
-        <span className="text-xs font-semibold text-neutral-400 tracking-wider uppercase">
-          Simulate System Events
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => triggerCharging(95)}
-            className="px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 transition-all flex items-center gap-1.5 active:scale-95"
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span>Plug MagSafe (95%)</span>
-          </button>
-
-          <button
-            onClick={() => triggerAirDrop('Cinematic_Vlog_4K.mov')}
-            className="px-3 py-1.5 rounded-full text-xs font-medium bg-blue-500/15 border border-blue-500/30 text-blue-400 hover:bg-blue-500/25 transition-all flex items-center gap-1.5 active:scale-95"
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            <span>Receive 4K AirDrop</span>
-          </button>
-
-          <button
-            onClick={() =>
-              triggerNotification({
-                title: 'Silent Mode',
-                message: 'On',
-                iconType: 'silent-on',
-                accentColor: '#FF453A',
-              })
-            }
-            className="px-3 py-1.5 rounded-full text-xs font-medium bg-red-500/15 border border-red-500/30 text-red-400 hover:bg-red-500/25 transition-all flex items-center gap-1.5 active:scale-95"
-          >
-            <Bell className="w-3.5 h-3.5" />
-            <span>Silent Mode Switch</span>
-          </button>
-
-          <button
-            onClick={() =>
-              triggerNotification({
-                title: 'Face ID',
-                message: 'Unlocked',
-                iconType: 'faceid',
-                accentColor: '#3B82F6',
-              })
-            }
-            className="px-3 py-1.5 rounded-full text-xs font-medium bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/25 transition-all flex items-center gap-1.5 active:scale-95"
-          >
-            <span>Face ID Authenticate</span>
-          </button>
-
-          <button
-            onClick={() =>
-              triggerNotification({
-                title: 'AirPods Pro 2',
-                message: 'Connected (100%)',
-                iconType: 'airpods',
-                accentColor: '#FFFFFF',
-              })
-            }
-            className="px-3 py-1.5 rounded-full text-xs font-medium bg-purple-500/15 border border-purple-500/30 text-purple-400 hover:bg-purple-500/25 transition-all flex items-center gap-1.5 active:scale-95"
-          >
-            <span>AirPods Connected</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Spring Physics Kinetics Panel */}
-      <div className="pt-4 border-t border-white/10 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-amber-400" />
-            <span className="text-xs font-semibold text-neutral-300 tracking-wider uppercase">
-              Framer Motion Spring Kinetics
-            </span>
-          </div>
-
-          {/* Preset Kinetic Profiles */}
-          <div className="flex items-center gap-1.5">
-            {presets.map((p) => (
-              <button
-                key={p.name}
-                onClick={() =>
-                  setSpringConfig({
-                    stiffness: p.stiffness,
-                    damping: p.damping,
-                    mass: p.mass,
-                  })
-                }
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition-colors border border-white/5"
-              >
-                {p.name}
-              </button>
-            ))}
-
-            <button
-              onClick={() =>
-                setSpringConfig({ stiffness: 420, damping: 32, mass: 0.8 })
-              }
-              className="p-1 rounded-lg text-neutral-400 hover:text-white transition-colors"
-              title="Reset Physics"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Slider
-            label="Stiffness (Tension)"
-            value={springConfig.stiffness}
-            min={100}
-            max={800}
-            step={10}
-            onChange={(val) =>
-              setSpringConfig((prev) => ({ ...prev, stiffness: val }))
-            }
-          />
-          <Slider
-            label="Damping (Friction)"
-            value={springConfig.damping}
-            min={10}
-            max={80}
-            step={1}
-            onChange={(val) =>
-              setSpringConfig((prev) => ({ ...prev, damping: val }))
-            }
-          />
-          <Slider
-            label="Mass (Inertia)"
-            value={springConfig.mass}
-            min={0.2}
-            max={2.5}
-            step={0.1}
-            onChange={(val) =>
-              setSpringConfig((prev) => ({ ...prev, mass: val }))
-            }
-          />
         </div>
       </div>
     </div>

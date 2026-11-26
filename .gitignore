@@ -12,6 +12,16 @@ dist
 dist-ssr
 *.local
 
+# Electron audio cache & external binaries
+electron/audio_cache
+electron/yt-dlp.exe
+electron/*.log
+test_*.cjs
+test_*.txt
+tray_test.txt
+window_capture.png
+scratch_desktop_launcher.bat
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
