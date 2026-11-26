@@ -22,7 +22,7 @@ const ytDlpBin = fs.existsSync(localYtDlp) ? localYtDlp : 'yt-dlp';
 const fullAudioCache = new Map();
 const inFlightDownloads = new Map();
 
-// Multi-source search handler (YouTube Music / YouTube Videos)
+// Multi-source search handler (YouTube Music / YouTube Videos with forced UTF-8 encoding)
 ipcMain.handle('search-multi-source', async (event, query) => {
   if (!query || typeof query !== 'string') return [];
   const q = query.trim();
@@ -32,12 +32,19 @@ ipcMain.handle('search-multi-source', async (event, query) => {
       [
         '--no-update',
         '--no-warnings',
+        '--encoding',
+        'utf-8',
         '--flat-playlist',
         '--print',
         '%(id)s\t%(title)s\t%(uploader)s\t%(duration)s',
-        `ytsearch4:${q}`,
+        `ytsearch6:${q}`,
       ],
-      { timeout: 10000, windowsHide: true },
+      {
+        timeout: 12000,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+      },
       (err, stdout) => {
         if (err || !stdout) return resolve([]);
         const items = stdout
@@ -49,8 +56,8 @@ ipcMain.handle('search-multi-source', async (event, query) => {
             const durationSec = parseInt(durStr || '210', 10) || 210;
             return {
               id: `yt-${id}`,
-              title: title,
-              artist: uploader || 'YouTube Music',
+              title: title.replace(/\uFFFD/g, '').trim(),
+              artist: (uploader || 'YouTube Music').replace(/\uFFFD/g, '').trim(),
               source: 'stream',
               providerTag: 'YouTube',
               urlOrId: `https://www.youtube.com/watch?v=${id}`,
@@ -71,13 +78,18 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
   const hash = crypto.createHash('md5').update(key.toLowerCase()).digest('hex');
   const outPath = path.join(audioCacheDir, `track_${hash}.m4a`);
 
-  // Only treat cached file as valid full-length song if it is > 1.0 MB
-  if (fs.existsSync(outPath) && fs.statSync(outPath).size > 1000000) {
-    const cachedMeta = fullAudioCache.get(key) || {};
+  // Check in-memory URL stream cache first (valid for 2 hours)
+  const memCached = fullAudioCache.get(key);
+  if (memCached && Date.now() - memCached.timestamp < 1000 * 60 * 60 * 2) {
+    return memCached.data;
+  }
+
+  // Or if already downloaded to local disk cache
+  if (fs.existsSync(outPath) && fs.statSync(outPath).size > 800000) {
     return {
       audioUrl: pathToFileURL(outPath).href,
-      duration: cachedMeta.duration || 0,
-      title: cachedMeta.title || key,
+      duration: 0,
+      title: key,
     };
   }
 
@@ -86,17 +98,63 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
     return inFlightDownloads.get(hash);
   }
 
-  const runDownload = (targetSource) =>
+  // Fast Direct Stream Extractor (Works for both 3-minute songs AND 133-minute / multi-hour mixes!)
+  const extractDirectStream = (targetSource) =>
     new Promise((resolve) => {
-      log(`[FullAudio] Extracting full song via ${ytDlpBin} for: ${targetSource}`);
+      log(`[FullAudio] Resolving direct stream via ${ytDlpBin} for: ${targetSource}`);
       execFile(
         ytDlpBin,
         [
           '--no-update',
           '--no-warnings',
+          '--encoding',
+          'utf-8',
+          '--no-playlist',
+          '-f',
+          'bestaudio[ext=m4a]/bestaudio',
+          '--print',
+          '%(url)s\t%(duration)s\t%(title)s\t%(uploader)s',
+          targetSource,
+        ],
+        {
+          timeout: 20000,
+          windowsHide: true,
+          encoding: 'utf8',
+          env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+        },
+        (err, stdout) => {
+          if (err || !stdout) return resolve(null);
+          const firstLine = stdout.trim().split(/\r?\n/)[0] || '';
+          const [streamUrl, durStr, rawTitle, rawUploader] = firstLine.split('\t');
+          if (streamUrl && streamUrl.startsWith('http')) {
+            const duration = parseInt(durStr || '0', 10) || 0;
+            resolve({
+              audioUrl: streamUrl.trim(),
+              duration,
+              title: (rawTitle || key).replace(/\uFFFD/g, '').trim(),
+              artist: (rawUploader || '').replace(/\uFFFD/g, '').trim(),
+            });
+          } else {
+            resolve(null);
+          }
+        }
+      );
+    });
+
+  // Fallback local disk download (for SoundCloud HLS or short tracks)
+  const runLocalDownload = (targetSource) =>
+    new Promise((resolve) => {
+      log(`[FullAudio] Downloading to cache via ${ytDlpBin} for: ${targetSource}`);
+      execFile(
+        ytDlpBin,
+        [
+          '--no-update',
+          '--no-warnings',
+          '--encoding',
+          'utf-8',
           '--ignore-errors',
           '--match-filter',
-          'duration > 65 & duration < 900',
+          'duration > 45',
           '--max-downloads',
           '1',
           '-N',
@@ -108,12 +166,17 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
           outPath,
           targetSource,
         ],
-        { timeout: 45000, windowsHide: true },
+        {
+          timeout: 60000,
+          windowsHide: true,
+          encoding: 'utf8',
+          env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+        },
         (err) => {
-          if (fs.existsSync(outPath) && fs.statSync(outPath).size >= 900000) {
+          if (fs.existsSync(outPath) && fs.statSync(outPath).size >= 500000) {
             return resolve(true);
           }
-          log(`[yt-dlp attempt failed for ${targetSource}] ${err ? err.message : 'file small'}`);
+          log(`[yt-dlp download failed for ${targetSource}] ${err ? err.message : 'file small'}`);
           resolve(false);
         }
       );
@@ -122,29 +185,44 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
   const downloadPromise = (async () => {
     try {
       const isDirectUrl = key.startsWith('http://') || key.startsWith('https://');
-      let ok = false;
+      let streamResult = null;
 
-      if (isDirectUrl && (key.includes('youtube.com/') || key.includes('youtu.be/') || key.includes('soundcloud.com/'))) {
-        ok = await runDownload(key);
+      if (isDirectUrl) {
+        streamResult = await extractDirectStream(key);
       } else {
-        // Primary: High-Speed YouTube Official Audio (visionOS m4a in ~1-2s!)
-        ok = await runDownload(`ytsearch3:${key} Official Audio`);
-        // Fallback: SoundCloud Full Track if YouTube search didn't match
+        // 1. Try instant direct stream from YouTube (handles 3-min songs AND 2-hour+ mixes without 15-min cutoff!)
+        streamResult = await extractDirectStream(`ytsearch1:${key}`);
+      }
+
+      if (streamResult && streamResult.audioUrl) {
+        // If it's a normal song (< 12 mins), also cache it in background or return direct stream immediately
+        log(`[FullAudio] Direct Stream Ready (${streamResult.duration}s): ${streamResult.title}`);
+        fullAudioCache.set(key, { timestamp: Date.now(), data: streamResult });
+        inFlightDownloads.delete(hash);
+        return streamResult;
+      }
+
+      // 2. Fallback to local file download (YouTube / SoundCloud)
+      let ok = false;
+      if (isDirectUrl) {
+        ok = await runLocalDownload(key);
+      } else {
+        ok = await runLocalDownload(`ytsearch3:${key}`);
         if (!ok) {
-          ok = await runDownload(`scsearch5:${key}`);
+          ok = await runLocalDownload(`scsearch5:${key}`);
         }
       }
 
       inFlightDownloads.delete(hash);
       if (ok && fs.existsSync(outPath)) {
         const fileUrl = pathToFileURL(outPath).href;
-        log(`[FullAudio] Ready: ${fileUrl} (${fs.statSync(outPath).size} bytes)`);
+        log(`[FullAudio] Local File Ready: ${fileUrl} (${fs.statSync(outPath).size} bytes)`);
         const result = {
           audioUrl: fileUrl,
           duration: 0,
           title: key,
         };
-        fullAudioCache.set(key, result);
+        fullAudioCache.set(key, { timestamp: Date.now(), data: result });
         return result;
       }
       return null;

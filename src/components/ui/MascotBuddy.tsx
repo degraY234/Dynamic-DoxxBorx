@@ -276,18 +276,9 @@ export const MascotBuddy: React.FC<MascotBuddyProps> = ({
             strokeWidth="6.5"
             strokeLinecap="round"
             animate={{
-              d: isPlaying
-                ? [
-                    'M 55 60 Q 74 54 72 37 Q 70 28 63 34',
-                    'M 55 60 Q 70 64 74 47 Q 75 38 67 42',
-                    'M 55 60 Q 74 54 72 37 Q 70 28 63 34',
-                  ]
-                : [
-                    'M 55 60 Q 71 58 69 44 Q 68 38 63 41',
-                    'M 55 60 Q 68 62 71 49 Q 71 43 65 45',
-                    'M 55 60 Q 71 58 69 44 Q 68 38 63 41',
-                  ],
+              rotate: isPlaying ? [-8, 10, -8] : [-3, 4, -3],
             }}
+            style={{ transformOrigin: '55px 60px' }}
             transition={{
               repeat: Infinity,
               duration: isPlaying ? 0.65 : 2.4,

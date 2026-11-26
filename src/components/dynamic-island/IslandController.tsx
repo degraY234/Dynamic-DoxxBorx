@@ -511,18 +511,38 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!trimmed) return;
     audio.playPixelPowerUp();
 
+    // If running in Electron desktop app, prioritize exact YouTube / Multi-source query directly so any song or long mix plays accurately!
+    if (typeof window !== 'undefined' && (window as any).electronAPI?.searchMultiSource) {
+      try {
+        const ytItems = await (window as any).electronAPI.searchMultiSource(trimmed);
+        if (Array.isArray(ytItems) && ytItems.length > 0) {
+          const top = ytItems[0];
+          streamPlaylistRef.current = ytItems.map((item: any) => ({
+            url: item.urlOrId,
+            title: item.title,
+            artist: item.artist,
+            art: item.art,
+            duration: item.durationSec || 210,
+          }));
+          streamIdxRef.current = 0;
+          loadStreamTrack(top.urlOrId, top.title, top.artist, top.art, top.durationSec);
+          return;
+        }
+      } catch {}
+    }
+
     try {
       const res = await fetch(
         `https://itunes.apple.com/search?term=${encodeURIComponent(trimmed)}&media=music&entity=song&limit=5`
       );
       const data = await res.json();
       if (data?.results && data.results.length > 0) {
-        const track = data.results.find((r: any) => r.previewUrl) || data.results[0];
-        if (track?.previewUrl) {
+        const track = data.results.find((r: any) => r.trackName) || data.results[0];
+        if (track) {
           streamPlaylistRef.current = data.results
-            .filter((r: any) => r.previewUrl)
+            .filter((r: any) => r.trackName)
             .map((r: any) => ({
-              url: r.previewUrl,
+              url: `${r.artistName} - ${r.trackName}`,
               title: r.trackName || trimmed,
               artist: r.artistName || 'Online Artist',
               art: r.artworkUrl100 || '',
@@ -531,7 +551,7 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           streamIdxRef.current = 0;
           const fullDur = track.trackTimeMillis ? Math.round(track.trackTimeMillis / 1000) : 210;
           loadStreamTrack(
-            track.previewUrl,
+            `${track.artistName} - ${track.trackName}`,
             track.trackName || trimmed,
             track.artistName || 'Online Artist',
             track.artworkUrl100,
@@ -544,7 +564,6 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       // Continue below
     }
 
-    // Even if iTunes metadata lookup didn't find it, try direct full-song stream in Electron
     if (typeof window !== 'undefined' && (window as any).electronAPI?.getFullAudioUrl) {
       loadStreamTrack(trimmed, trimmed, 'YouTube Full Audio', undefined, 210);
       return;

@@ -134,7 +134,7 @@ export const MusicView: React.FC = () => {
 
   const isPixel = theme === 'pixel-arcade' || theme === 'pixel-gameboy';
 
-  // Multi-source live search (YouTube Music + Spotify/Apple Catalog)
+  // Multi-source live search (YouTube Music + Spotify/Apple Catalog) with smart relevance ranking
   useEffect(() => {
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
@@ -146,54 +146,138 @@ export const MusicView: React.FC = () => {
       return;
     }
 
+    let isCancelled = false;
     setIsSearching(true);
+
+    const scoreRelevance = (song: SongPreset, queryStr: string): number => {
+      const qLower = queryStr.toLowerCase();
+      const words = qLower.split(/\s+/).filter(Boolean);
+      const titleLower = (song.title || '').toLowerCase();
+      const artistLower = (song.artist || '').toLowerCase();
+      const fullText = `${titleLower} ${artistLower}`;
+
+      let score = 0;
+      if (titleLower === qLower) score += 100;
+      if (titleLower.startsWith(qLower)) score += 60;
+      if (titleLower.includes(qLower)) score += 45;
+      if (fullText.includes(qLower)) score += 35;
+
+      let matchedWords = 0;
+      for (const w of words) {
+        if (titleLower.includes(w)) {
+          score += 18;
+          matchedWords++;
+        } else if (artistLower.includes(w)) {
+          score += 12;
+          matchedWords++;
+        }
+      }
+      if (words.length > 0 && matchedWords === words.length) {
+        score += 30;
+      }
+      // Slight boost for YouTube results when searching long mixes/playlists or specific covers
+      if (song.providerTag === 'YouTube') {
+        score += 8;
+      }
+      return score;
+    };
+
+    const sanitizeText = (str: string) =>
+      (str || '')
+        .replace(/\uFFFD/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
     searchTimeoutRef.current = setTimeout(async () => {
       try {
+        // 1. Fast iTunes/Spotify catalog fetch
         const itunesPromise = fetch(
-          `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=5`
+          `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=6`
         )
           .then((r) => r.json())
           .catch(() => ({ results: [] }));
 
+        // 2. Full YouTube search (songs, covers, 2-hour mixes, etc.)
         const ytPromise =
           typeof window !== 'undefined' && (window as any).electronAPI?.searchMultiSource
             ? (window as any).electronAPI.searchMultiSource(q).catch(() => [])
             : Promise.resolve([]);
 
+        // Render iTunes results immediately if they arrive first
+        itunesPromise.then((itunesData) => {
+          if (isCancelled) return;
+          if (Array.isArray(itunesData?.results)) {
+            const catalogMapped: SongPreset[] = itunesData.results
+              .filter((item: any) => item.trackName)
+              .map((item: any, idx: number) => ({
+                id: `sp-${item.trackId || idx}`,
+                title: sanitizeText(item.trackName || q),
+                artist: sanitizeText(item.artistName || 'Artis'),
+                source: 'stream',
+                providerTag: 'Spotify',
+                urlOrId: `${item.artistName} - ${item.trackName}`,
+                art: item.artworkUrl100,
+                durationSec: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1000) : 210,
+              }));
+            setLiveResults((prev) => {
+              const ytOnly = prev.filter((p) => p.id.startsWith('yt-'));
+              const merged = [...ytOnly, ...catalogMapped];
+              return merged.sort((a, b) => scoreRelevance(b, q) - scoreRelevance(a, q));
+            });
+          }
+        });
+
         const [itunesData, ytItems] = await Promise.all([itunesPromise, ytPromise]);
+        if (isCancelled) return;
 
         const catalogMapped: SongPreset[] = Array.isArray(itunesData?.results)
           ? itunesData.results
               .filter((item: any) => item.trackName)
               .map((item: any, idx: number) => ({
                 id: `sp-${item.trackId || idx}`,
-                title: item.trackName || q,
-                artist: item.artistName || 'Artis',
+                title: sanitizeText(item.trackName || q),
+                artist: sanitizeText(item.artistName || 'Artis'),
                 source: 'stream',
-                providerTag: idx % 2 === 0 ? 'Spotify' : 'YouTube',
-                urlOrId: item.previewUrl || `${item.artistName} - ${item.trackName}`,
+                providerTag: 'Spotify',
+                urlOrId: `${item.artistName} - ${item.trackName}`,
                 art: item.artworkUrl100,
                 durationSec: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1000) : 210,
               }))
           : [];
 
-        const ytMapped: SongPreset[] = Array.isArray(ytItems) ? ytItems : [];
-        setLiveResults([...catalogMapped, ...ytMapped]);
+        const ytMapped: SongPreset[] = Array.isArray(ytItems)
+          ? ytItems.map((item: any) => ({
+              ...item,
+              title: sanitizeText(item.title),
+              artist: sanitizeText(item.artist),
+            }))
+          : [];
+
+        const all = [...ytMapped, ...catalogMapped].sort(
+          (a, b) => scoreRelevance(b, q) - scoreRelevance(a, q)
+        );
+        setLiveResults(all);
       } catch {
-        setLiveResults([]);
+        if (!isCancelled) setLiveResults([]);
       } finally {
-        setIsSearching(false);
+        if (!isCancelled) setIsSearching(false);
       }
-    }, 280);
+    }, 220);
 
     return () => {
+      isCancelled = true;
       if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     };
   }, [searchQuery]);
 
   const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    const total = Math.max(0, Math.floor(seconds || 0));
+    const hrs = Math.floor(total / 3600);
+    const mins = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    if (hrs > 0) {
+      return `${hrs}:${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    }
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
 
