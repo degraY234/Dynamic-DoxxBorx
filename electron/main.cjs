@@ -26,9 +26,54 @@ purgeAudioCacheDir();
 const localYtDlp = path.join(__dirname, 'yt-dlp.exe');
 const ytDlpBin = fs.existsSync(localYtDlp) ? localYtDlp : 'yt-dlp';
 
-// In-Memory RAM Cache only (Stores stream URLs in RAM, 0 MB disk space used!)
+// In-Memory RAM Caches (0 MB disk space used)
 const fullAudioCache = new Map();
 const inFlightDownloads = new Map();
+const mixPlaylistCache = new Map();
+
+// Track active foreground extraction process so rapid skips abort stale yt-dlp calls immediately
+let activeForegroundChild = null;
+let activeForegroundKey = null;
+
+function extractYouTubeVideoId(input) {
+  if (!input || typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const watchMatch = trimmed.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+  if (watchMatch) return watchMatch[1];
+  const shortMatch = trimmed.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);
+  if (shortMatch) return shortMatch[1];
+  const embedMatch = trimmed.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/);
+  if (embedMatch) return embedMatch[1];
+  return null;
+}
+
+function sanitizeText(str) {
+  return (str || '')
+    .replace(/\uFFFD/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanDisplayArtist(uploader, channel, rawTitle) {
+  const up = sanitizeText(uploader);
+  const ch = sanitizeText(channel);
+  let candidate = up && up !== 'NA' && up !== 'None' ? up : ch && ch !== 'NA' && ch !== 'None' ? ch : '';
+  candidate = candidate.replace(/\s*-\s*Topic$/i, '').trim();
+
+  // If title is formatted as "Artist - Song Title" and uploader looks like a record label, prefer title's artist prefix
+  if (rawTitle && rawTitle.includes(' - ')) {
+    const prefix = sanitizeText(rawTitle.split(' - ')[0]);
+    if (
+      prefix &&
+      prefix.length <= 42 &&
+      (!candidate || /records|entertainment|music|official|vevo|label|ramen|channel/i.test(candidate))
+    ) {
+      return prefix;
+    }
+  }
+  return candidate || 'YouTube Music';
+}
 
 // Multi-source search handler (YouTube Music / YouTube Videos with forced UTF-8 encoding)
 ipcMain.handle('search-multi-source', async (event, query) => {
@@ -44,8 +89,8 @@ ipcMain.handle('search-multi-source', async (event, query) => {
         'utf-8',
         '--flat-playlist',
         '--print',
-        '%(id)s\t%(title)s\t%(uploader)s\t%(duration)s',
-        `ytsearch6:${q}`,
+        '%(id)s\t%(title)s\t%(uploader)s\t%(channel)s\t%(duration)s',
+        `ytsearch8:${q}`,
       ],
       {
         timeout: 12000,
@@ -59,13 +104,16 @@ ipcMain.handle('search-multi-source', async (event, query) => {
           .trim()
           .split(/\r?\n/)
           .map((line) => {
-            const [id, title, uploader, durStr] = line.split('\t');
-            if (!id || !title) return null;
+            const [id, title, uploader, channel, durStr] = line.split('\t');
+            if (!id || !title || id.length !== 11) return null;
+            const cleanTitle = sanitizeText(title);
+            const cleanArtist = cleanDisplayArtist(uploader, channel, cleanTitle);
             const durationSec = parseInt(durStr || '210', 10) || 210;
             return {
               id: `yt-${id}`,
-              title: title.replace(/\uFFFD/g, '').trim(),
-              artist: (uploader || 'YouTube Music').replace(/\uFFFD/g, '').trim(),
+              videoId: id,
+              title: cleanTitle,
+              artist: cleanArtist,
               source: 'stream',
               providerTag: 'YouTube',
               urlOrId: `https://www.youtube.com/watch?v=${id}`,
@@ -80,7 +128,123 @@ ipcMain.handle('search-multi-source', async (event, query) => {
   });
 });
 
-ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
+// Authentic YouTube Radio Mix (`RD<videoId>` / `RDAMVM<videoId>`) handler
+ipcMain.handle('get-youtube-mix', async (event, payload) => {
+  if (!payload || typeof payload !== 'object') return [];
+  let vid = extractYouTubeVideoId(payload.videoId || payload.url || '');
+  const seedTitle = sanitizeText(payload.title || '');
+  const seedArtist = sanitizeText(payload.artist || '');
+
+  // Resolve videoId first if caller only had artist + title
+  if (!vid && (seedTitle || seedArtist)) {
+    const searchQ = `${seedArtist} ${seedTitle}`.trim();
+    vid = await new Promise((resolve) => {
+      execFile(
+        ytDlpBin,
+        [
+          '--no-update',
+          '--no-warnings',
+          '--encoding',
+          'utf-8',
+          '--flat-playlist',
+          '--print',
+          '%(id)s',
+          `ytsearch1:${searchQ}`,
+        ],
+        {
+          timeout: 10000,
+          windowsHide: true,
+          encoding: 'utf8',
+          env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+        },
+        (err, stdout) => {
+          if (err || !stdout) return resolve(null);
+          const firstId = (stdout.trim().split(/\r?\n/)[0] || '').trim();
+          resolve(/^[a-zA-Z0-9_-]{11}$/.test(firstId) ? firstId : null);
+        }
+      );
+    });
+  }
+
+  if (!vid) return [];
+
+  const cachedMix = mixPlaylistCache.get(vid);
+  if (cachedMix && Date.now() - cachedMix.timestamp < 1000 * 60 * 45) {
+    return cachedMix.items;
+  }
+
+  const fetchMixFromUrl = (mixUrl) =>
+    new Promise((resolve) => {
+      log(`[YouTubeMix] Fetching radio mix for ${vid}: ${mixUrl}`);
+      execFile(
+        ytDlpBin,
+        [
+          '--no-update',
+          '--no-warnings',
+          '--encoding',
+          'utf-8',
+          '--flat-playlist',
+          '--playlist-start',
+          '2',
+          '--playlist-end',
+          '38',
+          '--print',
+          '%(id)s\t%(title)s\t%(uploader)s\t%(channel)s\t%(duration)s',
+          mixUrl,
+        ],
+        {
+          timeout: 15000,
+          windowsHide: true,
+          encoding: 'utf8',
+          env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+        },
+        (err, stdout) => {
+          if (err || !stdout) return resolve([]);
+          const parsed = stdout
+            .trim()
+            .split(/\r?\n/)
+            .map((line) => {
+              const [id, title, uploader, channel, durStr] = line.split('\t');
+              if (!id || !title || !/^[a-zA-Z0-9_-]{11}$/.test(id) || id === vid) return null;
+              const durationSec = parseInt(durStr || '210', 10) || 210;
+              // Skip ultra-short clips (<45s) or multi-hour compilations (>20m) inside automatic song radio mix
+              if (durationSec < 45 || durationSec > 1200) return null;
+              const cleanTitle = sanitizeText(title);
+              const cleanArtist = cleanDisplayArtist(uploader, channel, cleanTitle);
+              return {
+                id: `yt-${id}`,
+                videoId: id,
+                title: cleanTitle,
+                artist: cleanArtist,
+                url: `https://www.youtube.com/watch?v=${id}`,
+                art: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+                duration: durationSec,
+              };
+            })
+            .filter(Boolean);
+          resolve(parsed);
+        }
+      );
+    });
+
+  let items = await fetchMixFromUrl(`https://www.youtube.com/watch?v=${vid}&list=RD${vid}`);
+  if (items.length < 5) {
+    const ytMusicItems = await fetchMixFromUrl(
+      `https://music.youtube.com/watch?v=${vid}&list=RDAMVM${vid}`
+    );
+    if (ytMusicItems.length > items.length) {
+      items = ytMusicItems;
+    }
+  }
+
+  if (items.length > 0) {
+    log(`[YouTubeMix] Loaded ${items.length} radio tracks for seed ${vid}`);
+    mixPlaylistCache.set(vid, { timestamp: Date.now(), items });
+  }
+  return items;
+});
+
+async function resolveAudioStreamInternal(queryOrUrl, isForeground) {
   if (!queryOrUrl || typeof queryOrUrl !== 'string') return null;
   const key = queryOrUrl.trim();
   const hash = crypto.createHash('md5').update(key.toLowerCase()).digest('hex');
@@ -92,13 +256,13 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
     return memCached.data;
   }
 
-  // Or if already downloaded to local disk cache
-  if (fs.existsSync(outPath) && fs.statSync(outPath).size > 800000) {
-    return {
-      audioUrl: pathToFileURL(outPath).href,
-      duration: 0,
-      title: key,
-    };
+  // If foreground user skip/play switched to a NEW song, abort previous foreground yt-dlp process immediately
+  if (isForeground && activeForegroundChild && activeForegroundKey !== key) {
+    try {
+      activeForegroundChild.kill('SIGTERM');
+    } catch (e) {}
+    activeForegroundChild = null;
+    activeForegroundKey = null;
   }
 
   // Deduplicate concurrent requests for the exact same song
@@ -106,11 +270,10 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
     return inFlightDownloads.get(hash);
   }
 
-  // Fast Direct Stream Extractor (Works for both 3-minute songs AND 133-minute / multi-hour mixes!)
   const extractDirectStream = (targetSource) =>
     new Promise((resolve) => {
-      log(`[FullAudio] Resolving direct stream via ${ytDlpBin} for: ${targetSource}`);
-      execFile(
+      log(`[FullAudio] Resolving direct stream (${isForeground ? 'fg' : 'prefetch'}) for: ${targetSource}`);
+      const child = execFile(
         ytDlpBin,
         [
           '--no-update',
@@ -121,7 +284,7 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
           '-f',
           'bestaudio[ext=m4a]/bestaudio',
           '--print',
-          '%(url)s\t%(duration)s\t%(title)s\t%(uploader)s',
+          '%(url)s\t%(duration)s\t%(title)s\t%(uploader)s\t%(channel)s\t%(id)s',
           targetSource,
         ],
         {
@@ -131,29 +294,42 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
           env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
         },
         (err, stdout) => {
+          if (isForeground && activeForegroundChild === child) {
+            activeForegroundChild = null;
+            activeForegroundKey = null;
+          }
           if (err || !stdout) return resolve(null);
           const firstLine = stdout.trim().split(/\r?\n/)[0] || '';
-          const [streamUrl, durStr, rawTitle, rawUploader] = firstLine.split('\t');
+          const [streamUrl, durStr, rawTitle, rawUploader, rawChannel, rawId] = firstLine.split('\t');
           if (streamUrl && streamUrl.startsWith('http')) {
             const duration = parseInt(durStr || '0', 10) || 0;
+            const cleanTitle = sanitizeText(rawTitle || key);
+            const cleanArtist = cleanDisplayArtist(rawUploader, rawChannel, cleanTitle);
+            const videoId = rawId && /^[a-zA-Z0-9_-]{11}$/.test(rawId.trim()) ? rawId.trim() : extractYouTubeVideoId(key);
             resolve({
               audioUrl: streamUrl.trim(),
               duration,
-              title: (rawTitle || key).replace(/\uFFFD/g, '').trim(),
-              artist: (rawUploader || '').replace(/\uFFFD/g, '').trim(),
+              title: cleanTitle,
+              artist: cleanArtist,
+              videoId: videoId || undefined,
             });
           } else {
             resolve(null);
           }
         }
       );
+
+      if (isForeground) {
+        activeForegroundChild = child;
+        activeForegroundKey = key;
+      }
     });
 
-  // Fallback local disk download (for SoundCloud HLS or short tracks)
+  // Fallback local disk download (only for foreground requests when direct stream URL isn't available)
   const runLocalDownload = (targetSource) =>
     new Promise((resolve) => {
-      log(`[FullAudio] Downloading to cache via ${ytDlpBin} for: ${targetSource}`);
-      execFile(
+      log(`[FullAudio] Downloading fallback cache for: ${targetSource}`);
+      const child = execFile(
         ytDlpBin,
         [
           '--no-update',
@@ -175,42 +351,60 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
           targetSource,
         ],
         {
-          timeout: 60000,
+          timeout: 45000,
           windowsHide: true,
           encoding: 'utf8',
           env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
         },
         (err) => {
+          if (isForeground && activeForegroundChild === child) {
+            activeForegroundChild = null;
+            activeForegroundKey = null;
+          }
           if (fs.existsSync(outPath) && fs.statSync(outPath).size >= 500000) {
             return resolve(true);
           }
-          log(`[yt-dlp download failed for ${targetSource}] ${err ? err.message : 'file small'}`);
+          log(`[yt-dlp fallback failed for ${targetSource}] ${err ? err.message : 'file small'}`);
           resolve(false);
         }
       );
+
+      if (isForeground) {
+        activeForegroundChild = child;
+        activeForegroundKey = key;
+      }
     });
 
   const downloadPromise = (async () => {
     try {
       const isDirectUrl = key.startsWith('http://') || key.startsWith('https://');
-      let streamResult = null;
-
-      if (isDirectUrl) {
-        streamResult = await extractDirectStream(key);
-      } else {
-        // 1. Try instant direct stream from YouTube (handles 3-min songs AND 2-hour+ mixes without 15-min cutoff!)
-        streamResult = await extractDirectStream(`ytsearch1:${key}`);
-      }
+      const target = isDirectUrl ? key : `ytsearch1:${key}`;
+      const streamResult = await extractDirectStream(target);
 
       if (streamResult && streamResult.audioUrl) {
-        // If it's a normal song (< 12 mins), also cache it in background or return direct stream immediately
         log(`[FullAudio] Direct Stream Ready (${streamResult.duration}s): ${streamResult.title}`);
         fullAudioCache.set(key, { timestamp: Date.now(), data: streamResult });
+        if (streamResult.videoId) {
+          fullAudioCache.set(`https://www.youtube.com/watch?v=${streamResult.videoId}`, {
+            timestamp: Date.now(),
+            data: streamResult,
+          });
+        }
         inFlightDownloads.delete(hash);
         return streamResult;
       }
 
-      // 2. Fallback to local file download (ONLY if direct stream URL wasn't available, and auto-clean previous files so max 1 temp file ever exists)
+      if (!isForeground) {
+        inFlightDownloads.delete(hash);
+        return null;
+      }
+
+      // If aborted because user already skipped to a newer song, stop immediately
+      if (activeForegroundKey && activeForegroundKey !== key) {
+        inFlightDownloads.delete(hash);
+        return null;
+      }
+
       purgeAudioCacheDir();
       if (!fs.existsSync(audioCacheDir)) {
         fs.mkdirSync(audioCacheDir, { recursive: true });
@@ -219,20 +413,17 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
       if (isDirectUrl) {
         ok = await runLocalDownload(key);
       } else {
-        ok = await runLocalDownload(`ytsearch3:${key}`);
-        if (!ok) {
-          ok = await runLocalDownload(`scsearch5:${key}`);
-        }
+        ok = await runLocalDownload(`ytsearch2:${key}`);
       }
 
       inFlightDownloads.delete(hash);
       if (ok && fs.existsSync(outPath)) {
         const fileUrl = pathToFileURL(outPath).href;
-        log(`[FullAudio] Local File Ready: ${fileUrl} (${fs.statSync(outPath).size} bytes)`);
         const result = {
           audioUrl: fileUrl,
           duration: 0,
           title: key,
+          videoId: extractYouTubeVideoId(key) || undefined,
         };
         fullAudioCache.set(key, { timestamp: Date.now(), data: result });
         return result;
@@ -246,6 +437,14 @@ ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
 
   inFlightDownloads.set(hash, downloadPromise);
   return downloadPromise;
+}
+
+ipcMain.handle('get-full-audio-url', async (event, queryOrUrl) => {
+  return resolveAudioStreamInternal(queryOrUrl, true);
+});
+
+ipcMain.handle('prefetch-audio-url', async (event, queryOrUrl) => {
+  return resolveAudioStreamInternal(queryOrUrl, false);
 });
 
 const logFile = path.join(__dirname, 'electron.log');
@@ -300,7 +499,7 @@ function createWindow() {
 
   mainWindow.setAlwaysOnTop(true);
 
-  mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
+  mainWindow.webContents.on('console-message', (event, level, message) => {
     log(`[Renderer Console] ${message}`);
   });
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription) => {
@@ -314,16 +513,22 @@ function createWindow() {
     mainWindow.loadURL('http://localhost:5173');
   }
 
-  // Handle dynamic size adjustment
+  // Handle dynamic size adjustment without redundant DWM transparent window flicker
   ipcMain.on('island-size-change', (event, { width, height }) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     const display = screen.getPrimaryDisplay();
     const sWidth = display.bounds.width;
+    const workHeight = display.workAreaSize.height;
 
-    const targetW = Math.max(420, Math.ceil(width + 70));
-    const targetH = Math.max(85, Math.ceil(height + 45));
+    const targetW = Math.min(sWidth - 16, Math.max(420, Math.ceil(width + 76)));
+    const maxAllowedH = Math.max(380, workHeight - 10);
+    const targetH = Math.min(maxAllowedH, Math.max(85, Math.ceil(height + 52)));
     const newX = Math.round((sWidth - targetW) / 2);
 
+    const cur = mainWindow.getBounds();
+    if (cur.x === newX && cur.y === 0 && cur.width === targetW && cur.height === targetH) {
+      return;
+    }
     mainWindow.setBounds({ x: newX, y: 0, width: targetW, height: targetH });
   });
 

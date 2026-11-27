@@ -24,80 +24,53 @@ interface SongPreset {
   id: string;
   title: string;
   artist: string;
-  source: 'stream' | 'youtube' | 'spotify' | 'chiptune';
-  providerTag?: 'Spotify' | 'YouTube' | 'SoundCloud' | '8-Bit';
+  source: 'stream' | 'youtube' | 'spotify';
+  providerTag?: 'Spotify' | 'YouTube' | 'YouTube Mix' | 'SoundCloud';
   urlOrId: string;
   art?: string;
-  chiptuneIdx?: number;
   durationSec?: number;
 }
 
-const UNIFIED_SONG_CATALOG: SongPreset[] = [
+const STARTER_RECOMMENDATIONS: SongPreset[] = [
   {
-    id: '1',
+    id: 'yt-kPa7bsKwL-c',
+    title: 'Die With A Smile',
+    artist: 'Lady Gaga & Bruno Mars',
+    source: 'stream',
+    providerTag: 'YouTube',
+    urlOrId: 'https://www.youtube.com/watch?v=kPa7bsKwL-c',
+    art: 'https://i.ytimg.com/vi/kPa7bsKwL-c/mqdefault.jpg',
+    durationSec: 253,
+  },
+  {
+    id: 'yt-4NRXx6U8ABQ',
     title: 'Blinding Lights',
     artist: 'The Weeknd',
     source: 'stream',
-    urlOrId: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/19/d6/60/19d660ff-e3a9-8377-15a3-ce4b28e89cac/mzaf_18422426156481158187.plus.aac.p.m4a',
-    art: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/100x100bb.jpg',
+    providerTag: 'YouTube',
+    urlOrId: 'https://www.youtube.com/watch?v=4NRXx6U8ABQ',
+    art: 'https://i.ytimg.com/vi/4NRXx6U8ABQ/mqdefault.jpg',
     durationSec: 200,
   },
   {
-    id: '2',
-    title: 'Never Gonna Give You Up',
-    artist: 'Rick Astley',
+    id: 'yt-hT_nvWreIhg',
+    title: 'Counting Stars',
+    artist: 'OneRepublic',
     source: 'stream',
-    urlOrId: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ae/6a/21/ae6a2188-3402-214d-be3e-10473798d770/mzaf_1639432720182834181.plus.aac.p.m4a',
-    art: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/db/9e/2a/db9e2ae0-cb9f-f2a9-2774-de399dff2580/4099964133639.jpg/100x100bb.jpg',
-    durationSec: 213,
+    providerTag: 'YouTube',
+    urlOrId: 'https://www.youtube.com/watch?v=hT_nvWreIhg',
+    art: 'https://i.ytimg.com/vi/hT_nvWreIhg/mqdefault.jpg',
+    durationSec: 284,
   },
   {
-    id: '3',
-    title: 'Coffee Break - Lo-Fi Chill Cafe',
-    artist: 'FM STAR • Lofi Records',
+    id: 'yt-09R8_2nJtjg',
+    title: 'Sugar',
+    artist: 'Maroon 5',
     source: 'stream',
-    urlOrId: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/69/69/d0/6969d05d-96e4-3a65-b608-2abcad8f60a6/mzaf_5958289193447409525.plus.aac.p.m4a',
-    art: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/26/a0/43/26a043d7-151b-32ed-6358-8773de1a1085/4550796537359_cover.jpg/100x100bb.jpg',
-    durationSec: 166,
-  },
-  {
-    id: '4',
-    title: 'Freestyler (Synthwave Retro Beat)',
-    artist: 'Aries Beats',
-    source: 'stream',
-    urlOrId: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bc/45/b1/bc45b1ec-8b86-cc6f-a73c-fcb7493a24ba/mzaf_11040802461335981372.plus.aac.p.m4a',
-    art: 'https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/80/28/cc/8028cca3-8641-0304-f469-3bcdbcc82f33/4050215702370.jpg/100x100bb.jpg',
-    durationSec: 252,
-  },
-  {
-    id: '5',
-    title: 'Pixel Quest 8-Bit (Synth Engine)',
-    artist: 'Chiptune Hero',
-    source: 'chiptune',
-    urlOrId: 'chiptune-0',
-    chiptuneIdx: 0,
-    art: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=160&auto=format&fit=crop&q=80',
-    durationSec: 144,
-  },
-  {
-    id: '6',
-    title: 'Cyber Neon Horizon (8-Bit Synth)',
-    artist: 'Vapor Wave 1984',
-    source: 'chiptune',
-    urlOrId: 'chiptune-1',
-    chiptuneIdx: 1,
-    art: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=160&auto=format&fit=crop&q=80',
-    durationSec: 160,
-  },
-  {
-    id: '7',
-    title: 'Arcade Boss Rush (8-Bit Synth)',
-    artist: 'Glitch Master',
-    source: 'chiptune',
-    urlOrId: 'chiptune-3',
-    chiptuneIdx: 3,
-    art: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=160&auto=format&fit=crop&q=80',
-    durationSec: 132,
+    providerTag: 'YouTube',
+    urlOrId: 'https://www.youtube.com/watch?v=09R8_2nJtjg',
+    art: 'https://i.ytimg.com/vi/09R8_2nJtjg/mqdefault.jpg',
+    durationSec: 302,
   },
 ];
 
@@ -112,11 +85,11 @@ export const MusicView: React.FC = () => {
     musicSource,
     youtubeVideoId,
     spotifyTrackId,
+    mixQueue,
     loadYouTubeTrack,
     loadSpotifyTrack,
     loadStreamTrack,
     searchAndPlayMusic,
-    playChiptuneTrack,
     isExpanded,
     setIsExpanded,
     theme,
@@ -130,9 +103,15 @@ export const MusicView: React.FC = () => {
   const [liveResults, setLiveResults] = useState<SongPreset[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isLiked, setIsLiked] = useState(false);
+  const [artLoadFailed, setArtLoadFailed] = useState(false);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isPixel = theme === 'pixel-arcade' || theme === 'pixel-gameboy';
+
+  // Reset image fallback flag whenever albumArt URL changes
+  useEffect(() => {
+    setArtLoadFailed(false);
+  }, [music.albumArt]);
 
   // Multi-source live search (YouTube Music + Spotify/Apple Catalog) with smart relevance ranking
   useEffect(() => {
@@ -175,7 +154,6 @@ export const MusicView: React.FC = () => {
       if (words.length > 0 && matchedWords === words.length) {
         score += 30;
       }
-      // Slight boost for YouTube results when searching long mixes/playlists or specific covers
       if (song.providerTag === 'YouTube') {
         score += 8;
       }
@@ -190,20 +168,17 @@ export const MusicView: React.FC = () => {
 
     searchTimeoutRef.current = setTimeout(async () => {
       try {
-        // 1. Fast iTunes/Spotify catalog fetch
         const itunesPromise = fetch(
           `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=6`
         )
           .then((r) => r.json())
           .catch(() => ({ results: [] }));
 
-        // 2. Full YouTube search (songs, covers, 2-hour mixes, etc.)
         const ytPromise =
           typeof window !== 'undefined' && (window as any).electronAPI?.searchMultiSource
             ? (window as any).electronAPI.searchMultiSource(q).catch(() => [])
             : Promise.resolve([]);
 
-        // Render iTunes results immediately if they arrive first
         itunesPromise.then((itunesData) => {
           if (isCancelled) return;
           if (Array.isArray(itunesData?.results)) {
@@ -281,29 +256,34 @@ export const MusicView: React.FC = () => {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
 
-  const progressRatio = music.duration > 0 ? music.currentTime / music.duration : 0;
+  // Strictly clamp progress ratio between 0 and 1 so rapid skipping never overflows bar width
+  const progressRatio =
+    music.duration > 0 ? Math.min(1, Math.max(0, music.currentTime / music.duration)) : 0;
 
-  // Filter song presets based on search query
-  const filteredCatalog = UNIFIED_SONG_CATALOG.filter(
-    (s) =>
-      s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.artist.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // When search input is empty, display upcoming YouTube Radio Mix queue (or starter hits if idle)
+  const upNextPresets: SongPreset[] =
+    mixQueue.length > 0
+      ? mixQueue.slice(0, 12).map((m, idx) => ({
+          id: `mix-${m.videoId || idx}-${m.title}`,
+          title: m.title,
+          artist: m.artist,
+          source: 'stream',
+          providerTag: 'YouTube Mix',
+          urlOrId: m.url,
+          art: m.art,
+          durationSec: m.duration,
+        }))
+      : STARTER_RECOMMENDATIONS;
 
-  const combinedResults = searchQuery.trim()
-    ? [...liveResults, ...filteredCatalog]
-    : UNIFIED_SONG_CATALOG;
+  const displayedDropdownItems = searchQuery.trim() ? liveResults : upNextPresets;
 
-  // Play a song from the unified catalog or live search
   const handleSelectSong = (song: SongPreset) => {
-    if (song.source === 'stream') {
-      loadStreamTrack(song.urlOrId, song.title, song.artist, song.art, song.durationSec);
-    } else if (song.source === 'youtube') {
+    if (song.source === 'youtube') {
       loadYouTubeTrack(song.urlOrId, song.title, song.artist);
     } else if (song.source === 'spotify') {
       loadSpotifyTrack(song.urlOrId, song.title);
     } else {
-      playChiptuneTrack(song.chiptuneIdx ?? 0);
+      loadStreamTrack(song.urlOrId, song.title, song.artist, song.art, song.durationSec);
     }
     setSearchQuery('');
     setShowSearchDropdown(false);
@@ -315,7 +295,6 @@ export const MusicView: React.FC = () => {
 
     const trimmed = searchQuery.trim();
 
-    // Check if user pasted Spotify URL/URI
     if (trimmed.includes('spotify.com')) {
       loadSpotifyTrack(trimmed, 'Custom Spotify Track');
       setSearchQuery('');
@@ -323,19 +302,16 @@ export const MusicView: React.FC = () => {
       return;
     }
 
-    // Check if user pasted YouTube URL
     if (trimmed.includes('youtube.com') || trimmed.includes('youtu.be')) {
-      loadYouTubeTrack(trimmed, 'Custom YouTube Audio', 'Streaming Online');
+      loadYouTubeTrack(trimmed, 'YouTube Audio', 'YouTube Music');
       setSearchQuery('');
       setShowSearchDropdown(false);
       return;
     }
 
-    // Check if user already has live results or catalog match
-    if (combinedResults.length > 0) {
-      handleSelectSong(combinedResults[0]);
+    if (liveResults.length > 0) {
+      handleSelectSong(liveResults[0]);
     } else {
-      // Direct live online audio search & stream
       searchAndPlayMusic(trimmed);
       setSearchQuery('');
       setShowSearchDropdown(false);
@@ -350,19 +326,20 @@ export const MusicView: React.FC = () => {
       <div className="relative flex items-center justify-between w-full h-full px-3.5 select-none overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-pink-500/10 via-transparent to-cyan-500/10 pointer-events-none" />
         <div className="relative z-10 flex items-center gap-2 min-w-0">
-          {music.albumArt ? (
+          {music.albumArt && !artLoadFailed ? (
             <img
               src={music.albumArt}
-              alt={music.title}
-              className={`w-5 h-5 rounded-full object-cover border border-pink-400/50 shadow-[0_0_8px_rgba(236,72,153,0.5)] ${
+              alt=""
+              onError={() => setArtLoadFailed(true)}
+              className={`w-5 h-5 rounded-full object-cover shrink-0 border border-pink-400/50 shadow-[0_0_8px_rgba(236,72,153,0.5)] ${
                 music.isPlaying ? 'animate-spin' : ''
               }`}
               style={{ animationDuration: '6s' }}
             />
           ) : music.isPlaying ? (
-            <Disc3 className="w-4 h-4 text-pink-400 animate-spin" />
+            <Disc3 className="w-4 h-4 text-pink-400 animate-spin shrink-0" />
           ) : (
-            <Music className="w-3.5 h-3.5 text-neutral-400" />
+            <Music className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
           )}
           <span
             className={`text-[11px] truncate max-w-[115px] font-semibold ${
@@ -372,7 +349,7 @@ export const MusicView: React.FC = () => {
             {music.title || 'Dynamic Music'}
           </span>
         </div>
-        <div className="relative z-10 flex items-center gap-1.5">
+        <div className="relative z-10 flex items-center gap-1.5 shrink-0">
           <Waveform
             isPlaying={music.isPlaying}
             color={
@@ -401,19 +378,10 @@ export const MusicView: React.FC = () => {
         isPixel ? 'font-pixel' : ''
       }`}
     >
-      {/* Dynamic Ambient Backglow behind player */}
-      <div className="absolute -top-12 -left-10 w-40 h-40 rounded-full bg-pink-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-12 -right-10 w-40 h-40 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none" />
-      {music.albumArt && (
-        <div
-          className="absolute inset-0 opacity-[0.12] blur-2xl scale-125 pointer-events-none transition-all duration-700"
-          style={{
-            backgroundImage: `url(${music.albumArt})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          }}
-        />
-      )}
+      {/* Subtle Clipped Ambient Backglow (avoids GPU offscreen scale-125 repaint glitches on transparent Electron windows) */}
+      <div className="absolute -top-10 -left-8 w-36 h-36 rounded-full bg-pink-500/15 blur-2xl pointer-events-none" />
+      <div className="absolute -bottom-10 -right-8 w-36 h-36 rounded-full bg-cyan-500/15 blur-2xl pointer-events-none" />
+
       {/* Hidden YouTube stream player iframe */}
       {musicSource === 'youtube' && (
         <iframe
@@ -428,9 +396,8 @@ export const MusicView: React.FC = () => {
       {/* ====================================================
           TOP ROW: [Unified Multi-Source Search Bar] [Auto-Mix Toggle] [Minimize]
           ==================================================== */}
-      <div className="relative z-30 flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-        {/* Unified Search Input (YouTube, Spotify & SoundCloud in 1) */}
-        <div className="relative flex-1">
+      <div className="relative z-30 flex items-center justify-between gap-2 pb-2 border-b border-white/10 shrink-0">
+        <div className="relative flex-1 min-w-0">
           <form onSubmit={handleSearchSubmit} className="relative flex items-center">
             <Search className="absolute left-2.5 w-3 h-3 text-cyan-400 pointer-events-none" />
             <input
@@ -441,8 +408,8 @@ export const MusicView: React.FC = () => {
                 setSearchQuery(e.target.value);
                 setShowSearchDropdown(true);
               }}
-              placeholder="Cari lagu (YouTube / Spotify / SoundCloud) atau paste link..."
-              className="w-full bg-[#090910] hover:bg-[#0e0e18] focus:bg-[#05050a] border border-white/20 focus:border-cyan-400 pl-7 pr-7 py-1.5 text-[9px] text-white rounded-xl outline-none transition-all placeholder:text-neutral-400 shadow-inner"
+              placeholder="Cari lagu (YouTube / Spotify) atau paste link..."
+              className="w-full bg-[#090910] hover:bg-[#0e0e18] focus:bg-[#05050a] border border-white/20 focus:border-cyan-400 pl-7 pr-7 py-1.5 text-[9px] text-white rounded-xl outline-none transition-colors placeholder:text-neutral-400 shadow-inner"
             />
             {searchQuery && (
               <button
@@ -455,13 +422,14 @@ export const MusicView: React.FC = () => {
             )}
           </form>
 
-          {/* Search Dropdown / Multi-Source Results Panel */}
+          {/* Search Dropdown / YouTube Mix Up-Next Queue Panel */}
           <AnimatePresence>
             {showSearchDropdown && (
               <motion.div
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 2 }}
                 exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.12 }}
                 className="absolute top-full left-0 right-0 mt-1 z-50 max-h-44 overflow-y-auto rounded-xl bg-[#0b0b14] border-2 border-cyan-500/40 shadow-[0_20px_50px_rgba(0,0,0,1)] p-1.5 space-y-1 text-xs"
               >
                 <div className="flex items-center justify-between px-2 py-0.5 text-[8px] text-neutral-400 uppercase font-semibold">
@@ -471,11 +439,16 @@ export const MusicView: React.FC = () => {
                         <Loader2 className="w-2.5 h-2.5 animate-spin text-cyan-400" />
                         <span>Mencari di YouTube & Spotify...</span>
                       </>
+                    ) : searchQuery.trim() ? (
+                      <span>Hasil Pencarian YouTube & Spotify</span>
+                    ) : mixQueue.length > 0 ? (
+                      <span className="text-emerald-400">Up Next • YouTube Radio Mix</span>
                     ) : (
-                      <span>YouTube • Spotify • SoundCloud Full Audio</span>
+                      <span>Rekomendasi Lagu Populer</span>
                     )}
                   </span>
                   <button
+                    type="button"
                     onClick={() => setShowSearchDropdown(false)}
                     className="hover:text-white"
                   >
@@ -483,41 +456,44 @@ export const MusicView: React.FC = () => {
                   </button>
                 </div>
 
-                {combinedResults.length > 0 ? (
-                  combinedResults.map((song) => (
+                {displayedDropdownItems.length > 0 ? (
+                  displayedDropdownItems.map((song) => (
                     <button
+                      type="button"
                       key={song.id}
                       onClick={() => handleSelectSong(song)}
-                      className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-white/10 text-left transition-all group"
+                      className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-white/10 text-left transition-colors group"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         {song.art ? (
                           <img
                             src={song.art}
-                            alt={song.title}
-                            className="w-6 h-6 rounded object-cover shrink-0 border border-white/10"
+                            alt=""
+                            className="w-6 h-6 rounded object-cover shrink-0 border border-white/10 bg-neutral-900"
                           />
                         ) : (
-                          <span className="text-xs">🎵</span>
+                          <span className="text-xs shrink-0">🎵</span>
                         )}
                         <div className="min-w-0">
                           <p className="text-[10px] text-white font-medium truncate group-hover:text-cyan-300">
                             {song.title}
                           </p>
                           <p className="text-[8px] text-neutral-400 truncate flex items-center gap-1">
-                            <span>{song.artist}</span>
+                            <span className="truncate">{song.artist}</span>
                             <span>•</span>
-                            {song.durationSec ? <span>{formatTime(song.durationSec)} •</span> : null}
+                            {song.durationSec ? (
+                              <span>{formatTime(song.durationSec)} •</span>
+                            ) : null}
                             <span
                               className={
                                 song.providerTag === 'Spotify'
                                   ? 'text-emerald-400 font-semibold'
-                                  : song.providerTag === 'YouTube'
-                                  ? 'text-red-400 font-semibold'
-                                  : 'text-cyan-300 font-semibold'
+                                  : song.providerTag === 'YouTube Mix'
+                                  ? 'text-pink-400 font-semibold'
+                                  : 'text-red-400 font-semibold'
                               }
                             >
-                              {song.providerTag || (song.source === 'chiptune' ? '8-Bit Synth' : 'YT / Spotify')}
+                              {song.providerTag || 'YouTube'}
                             </span>
                           </p>
                         </div>
@@ -529,6 +505,7 @@ export const MusicView: React.FC = () => {
                   ))
                 ) : (
                   <button
+                    type="button"
                     onClick={handleSearchSubmit}
                     className="w-full text-left px-2 py-1.5 text-[9px] text-cyan-300 hover:bg-white/10 rounded-lg"
                   >
@@ -542,6 +519,7 @@ export const MusicView: React.FC = () => {
 
         {/* Auto-Play Mix Radio Toggle Badge */}
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             audio.playPixelClick();
@@ -549,38 +527,38 @@ export const MusicView: React.FC = () => {
           }}
           title={
             autoPlayMix
-              ? 'Auto-Play Mix Aktif: Otomatis lanjut ke lagu lain seperti YouTube Mix'
-              : 'Auto-Play Mix Nonaktif: Ulang lagu saat selesai'
+              ? 'YouTube Radio Mix Aktif: Otomatis lanjut lagu serupa tanpa ulang'
+              : 'Radio Mix Nonaktif: Ulang lagu saat selesai'
           }
-          className={`px-2 py-1.5 rounded-xl border text-[8px] font-bold flex items-center gap-1 transition-all shrink-0 ${
+          className={`px-2 py-1.5 rounded-xl border text-[8px] font-bold flex items-center gap-1 transition-colors shrink-0 ${
             autoPlayMix
               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.25)]'
               : 'bg-white/5 text-neutral-400 border-white/10 hover:text-white'
           }`}
         >
           <Radio className={`w-3 h-3 ${autoPlayMix ? 'text-emerald-400 animate-pulse' : ''}`} />
-          <span className="hidden sm:inline">{autoPlayMix ? 'MIX ON' : 'LOOP'}</span>
+          <span>{autoPlayMix ? 'MIX ON' : 'LOOP'}</span>
         </button>
 
         {/* Minimize Button */}
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             audio.playPixelClick();
             setIsExpanded(false);
           }}
           title="Kecilkan ke Pill Island (Klik kanan Island untuk Pengaturan)"
-          className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-amber-400 transition-all shrink-0"
+          className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-amber-400 transition-colors shrink-0"
         >
           <Minimize2 className="w-3.5 h-3.5" />
         </button>
       </div>
 
       {/* ====================================================
-          MIDDLE ROW: [Cute Animated Mascot 🐱] + [Album Art + Track Info & Waveform]
+          MIDDLE ROW: [Cute Animated Mascot 🐱] + [Fixed Album Art + Track Info & Waveform]
           ==================================================== */}
-      <div className="relative z-10 flex items-center justify-between gap-3 my-auto py-1 px-2.5 rounded-2xl bg-[#11111c] border border-white/15 shadow-inner">
-        {/* Cute Headbanging / Sleeping Mascot Buddy */}
+      <div className="relative z-10 flex items-center justify-between gap-3 h-[76px] shrink-0 px-2.5 rounded-2xl bg-[#11111c] border border-white/15 shadow-inner overflow-hidden">
         <div className="shrink-0">
           <MascotBuddy
             isPlaying={music.isPlaying}
@@ -589,90 +567,88 @@ export const MusicView: React.FC = () => {
           />
         </div>
 
-        {/* Album Art Thumbnail with Neon Glow */}
-        {music.title && music.albumArt && (
-          <div className="relative shrink-0 hidden sm:block">
-            <img
-              src={music.albumArt}
-              alt={music.title}
-              className={`w-11 h-11 rounded-xl object-cover border border-white/20 shadow-[0_4px_15px_rgba(236,72,153,0.35)] transition-transform duration-500 ${
-                music.isPlaying ? 'scale-105' : 'scale-95 opacity-80'
-              }`}
-            />
-            {music.isPlaying && (
-              <span className="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-black animate-pulse" />
+        {/* Fixed-size Album Art Slot (never collapses or overflows alt text during rapid skips) */}
+        {music.title && (
+          <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-[#1a1a28] border border-white/20 shadow-[0_4px_15px_rgba(236,72,153,0.28)] shrink-0 flex items-center justify-center">
+            {music.albumArt && !artLoadFailed ? (
+              <img
+                src={music.albumArt}
+                alt=""
+                onError={() => setArtLoadFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <Music className="w-5 h-5 text-pink-400/80" />
+            )}
+            {music.isLoadingAudio && (
+              <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
+                <Loader2 className="w-4 h-4 text-cyan-300 animate-spin" />
+              </div>
             )}
           </div>
         )}
 
-        {/* Track Title, Artist, & Status */}
-        <div className="flex-1 min-w-0 flex flex-col justify-center">
+        {/* Track Title, Artist, & Status with locked line-heights */}
+        <div className="flex-1 min-w-0 flex flex-col justify-center overflow-hidden">
           {music.title ? (
             <>
-              <div className="flex items-center gap-1.5">
-                <h4
-                  className={`leading-snug truncate tracking-tight text-white font-bold drop-shadow-sm ${
-                    isPixel ? 'text-[11px] text-pink-400' : 'text-sm'
-                  }`}
-                >
-                  {music.title}
-                </h4>
-              </div>
+              <h4
+                className={`h-[18px] leading-[18px] truncate whitespace-nowrap tracking-tight text-white font-bold ${
+                  isPixel ? 'text-[10px] text-pink-400' : 'text-sm'
+                }`}
+              >
+                {music.title}
+              </h4>
 
               <p
-                className={`truncate ${
+                className={`h-[15px] leading-[15px] truncate whitespace-nowrap ${
                   isPixel
                     ? 'text-[8px] text-cyan-300 mt-0.5'
                     : 'text-xs text-neutral-300 mt-0.5 font-medium'
                 }`}
               >
-                {music.artist || 'Artis Musik'}
+                {music.artist || 'YouTube Music'}
               </p>
 
-              <div className="mt-1.5 flex items-center gap-1.5 text-[8px] text-neutral-400">
+              <div className="mt-1 flex items-center gap-1.5 h-[16px]">
                 <span
-                  className={`px-2 py-0.5 rounded-full border flex items-center gap-1.5 font-mono text-[7px] tracking-wider uppercase shadow-sm ${
+                  className={`px-2 py-0.5 rounded-full border inline-flex items-center gap-1.5 font-mono text-[7px] leading-none tracking-wider uppercase whitespace-nowrap ${
                     music.isLoadingAudio
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                       : music.isPlaying
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.2)]'
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                       : 'bg-neutral-800/80 text-neutral-400 border-neutral-700'
                   }`}
                 >
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                       music.isLoadingAudio
-                        ? 'bg-amber-400 animate-bounce'
+                        ? 'bg-amber-400 animate-pulse'
                         : music.isPlaying
-                        ? 'bg-emerald-400 animate-ping'
+                        ? 'bg-emerald-400'
                         : 'bg-neutral-500'
                     }`}
                   />
                   {music.isLoadingAudio
-                    ? 'LOADING FULL TRACK...'
+                    ? 'LOADING TRACK...'
                     : music.isPlaying
-                    ? musicSource === 'stream'
-                      ? 'HI-FI FULL AUDIO'
-                      : musicSource === 'youtube'
-                      ? 'YOUTUBE STREAM'
-                      : musicSource === 'spotify'
-                      ? 'SPOTIFY WEB'
-                      : '8-BIT SYNTH'
-                    : 'PAUSED / STANDBY'}
+                    ? autoPlayMix
+                      ? 'YT RADIO MIX'
+                      : 'HI-FI STREAM'
+                    : 'PAUSED'}
                 </span>
               </div>
             </>
           ) : (
-            // Clean empty state with logo musik
             <div className="flex items-center gap-2.5 text-neutral-400 py-1">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-pink-500/20 to-cyan-500/20 border border-white/15 flex items-center justify-center text-pink-400 shadow-inner">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-pink-500/20 to-cyan-500/20 border border-white/15 flex items-center justify-center text-pink-400 shadow-inner shrink-0">
                 <Music className="w-4 h-4" />
               </div>
-              <div>
-                <p className="text-[10px] text-neutral-200 font-semibold">
+              <div className="min-w-0">
+                <p className="text-[10px] text-neutral-200 font-semibold truncate">
                   Siap Memutar Musik
                 </p>
-                <p className="text-[8px] text-neutral-400 mt-0.5">
+                <p className="text-[8px] text-neutral-400 mt-0.5 truncate">
                   Cari lagu di atas atau klik Play ▶
                 </p>
               </div>
@@ -683,7 +659,7 @@ export const MusicView: React.FC = () => {
         {/* Live animated waveform */}
         <div className="shrink-0 flex items-center pl-1">
           <Waveform
-            isPlaying={music.isPlaying}
+            isPlaying={music.isPlaying && !music.isLoadingAudio}
             color={
               musicSource === 'youtube'
                 ? '#ef4444'
@@ -701,7 +677,7 @@ export const MusicView: React.FC = () => {
 
       {/* Spotify Embedded player if in Spotify mode */}
       {musicSource === 'spotify' && (
-        <div className="w-full my-0.5 rounded overflow-hidden">
+        <div className="w-full my-0.5 rounded overflow-hidden shrink-0">
           <iframe
             src={`https://open.spotify.com/embed/track/${spotifyTrackId}?utm_source=generator&theme=0`}
             width="100%"
@@ -715,12 +691,12 @@ export const MusicView: React.FC = () => {
       )}
 
       {/* ====================================================
-          PROGRESS BAR
+          PROGRESS BAR (Deterministic width, zero spring lag on skip)
           ==================================================== */}
       {musicSource !== 'spotify' && (
-        <div className="relative z-10 flex flex-col gap-1 my-0.5">
+        <div className="relative z-10 flex flex-col gap-1 my-0.5 shrink-0">
           <div
-            className="relative w-full h-2 bg-neutral-900/90 border border-white/10 rounded-full cursor-pointer overflow-hidden shadow-inner group"
+            className="relative w-full h-2 bg-neutral-900/90 border border-white/10 rounded-full cursor-pointer overflow-hidden shadow-inner"
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const clickX = e.clientX - rect.left;
@@ -728,23 +704,26 @@ export const MusicView: React.FC = () => {
               seekTrack(newRatio);
             }}
           >
-            <motion.div
-              className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-cyan-400 via-pink-500 to-amber-400 rounded-full shadow-[0_0_10px_rgba(236,72,153,0.6)]"
+            <div
+              className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-cyan-400 via-pink-500 to-amber-400 rounded-full transition-[width] duration-150 ease-linear"
               style={{ width: `${progressRatio * 100}%` }}
-              transition={{ ease: 'linear' }}
             />
           </div>
 
-          <div className="flex justify-between items-center text-[8px] font-mono text-neutral-400 px-0.5">
+          <div className="flex justify-between items-center text-[8px] font-mono text-neutral-400 px-0.5 h-[12px]">
             <span className="text-cyan-300 font-semibold">{formatTime(music.currentTime)}</span>
-            <span className="tracking-wider text-[7px] text-neutral-300">
+            <span className="tracking-wider text-[7px] text-neutral-300 truncate px-2">
               {music.isLoadingAudio
-                ? '⏳ MEMUAT LAGU FULL (0:00)...'
+                ? '⏳ MEMUAT STREAM...'
                 : music.isPlaying
-                ? '▶ PLAYING FULL TRACK'
+                ? autoPlayMix
+                  ? `▶ MIX AKTIF${mixQueue.length > 0 ? ` • ${mixQueue.length} ANTREAN` : ''}`
+                  : '▶ PLAYING FULL TRACK'
                 : '⏸ PAUSED'}
             </span>
-            <span className="text-pink-300 font-semibold">-{formatTime(Math.max(0, music.duration - music.currentTime))}</span>
+            <span className="text-pink-300 font-semibold">
+              -{formatTime(Math.max(0, music.duration - music.currentTime))}
+            </span>
           </div>
         </div>
       )}
@@ -752,13 +731,14 @@ export const MusicView: React.FC = () => {
       {/* ====================================================
           BOTTOM ROW: Controls & Volume
           ==================================================== */}
-      <div className="relative z-10 flex items-center justify-between gap-3 pt-1.5 border-t border-white/10">
+      <div className="relative z-10 flex items-center justify-between gap-3 pt-1.5 border-t border-white/10 shrink-0">
         <button
+          type="button"
           onClick={() => {
             audio.playPixelCoin();
             setIsLiked(!isLiked);
           }}
-          className={`p-1.5 rounded-lg transition-all ${
+          className={`p-1.5 rounded-lg transition-colors ${
             isLiked
               ? 'bg-pink-500/20 text-pink-400 border border-pink-500/40'
               : 'bg-white/5 text-neutral-400 hover:text-pink-400 hover:bg-white/10'
@@ -766,7 +746,7 @@ export const MusicView: React.FC = () => {
           title="Sukai Lagu"
         >
           <Heart
-            className={`w-3.5 h-3.5 transition-all ${
+            className={`w-3.5 h-3.5 transition-transform ${
               isLiked ? 'fill-pink-500 text-pink-500 scale-110' : ''
             }`}
           />
@@ -774,16 +754,18 @@ export const MusicView: React.FC = () => {
 
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => skipTrack('prev')}
-            className="text-neutral-300 hover:text-cyan-300 hover:bg-white/10 rounded-lg transition-all p-1.5 active:scale-90"
+            className="text-neutral-300 hover:text-cyan-300 hover:bg-white/10 rounded-lg transition-colors p-1.5 active:scale-90"
             title="Lagu Sebelumnya"
           >
             <SkipBack className="w-3.5 h-3.5 fill-current" />
           </button>
 
           <button
+            type="button"
             onClick={togglePlayPause}
-            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all active:scale-95 ${
+            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors active:scale-95 ${
               music.isPlaying
                 ? 'bg-gradient-to-tr from-pink-500 to-cyan-400 text-black shadow-[0_0_18px_rgba(236,72,153,0.55)]'
                 : 'bg-white text-black hover:bg-cyan-300 shadow-[0_0_12px_rgba(255,255,255,0.3)]'
@@ -798,9 +780,10 @@ export const MusicView: React.FC = () => {
           </button>
 
           <button
+            type="button"
             onClick={() => skipTrack('next')}
-            className="text-neutral-300 hover:text-cyan-300 hover:bg-white/10 rounded-lg transition-all p-1.5 active:scale-90"
-            title="Lagu Berikutnya"
+            className="text-neutral-300 hover:text-cyan-300 hover:bg-white/10 rounded-lg transition-colors p-1.5 active:scale-90"
+            title="Skip ke Lagu Mix Berikutnya"
           >
             <SkipForward className="w-3.5 h-3.5 fill-current" />
           </button>
@@ -808,6 +791,7 @@ export const MusicView: React.FC = () => {
 
         <div className="flex items-center gap-1.5 bg-white/5 px-2 py-1 rounded-lg border border-white/10">
           <button
+            type="button"
             onClick={() => {
               audio.playPixelClick();
               setMusicVolume(musicVolume > 0 ? 0 : 0.6);

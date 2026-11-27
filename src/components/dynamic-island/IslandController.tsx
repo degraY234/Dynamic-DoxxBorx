@@ -5,6 +5,7 @@ import {
   IslandMode,
   SpringConfig,
   MusicTrack,
+  MixQueueItem,
   CallState,
   TimerState,
   BatteryState,
@@ -16,7 +17,6 @@ import {
   DisplayMode,
 } from '../../types/island';
 import { useAudioFeedback } from '../../hooks/useAudioFeedback';
-import { chiptuneEngine } from '../../utils/chiptuneEngine';
 
 const IslandContext = createContext<IslandContextType | undefined>(undefined);
 
@@ -25,6 +25,145 @@ const INITIAL_SPRING: SpringConfig = {
   damping: 28,
   mass: 0.85,
 };
+
+const DEFAULT_FALLBACK_ART =
+  'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=160&auto=format&fit=crop&q=80';
+
+const STARTER_YOUTUBE_SEEDS: MixQueueItem[] = [
+  {
+    url: 'https://www.youtube.com/watch?v=kPa7bsKwL-c',
+    videoId: 'kPa7bsKwL-c',
+    title: 'Die With A Smile',
+    artist: 'Lady Gaga & Bruno Mars',
+    art: 'https://i.ytimg.com/vi/kPa7bsKwL-c/mqdefault.jpg',
+    duration: 253,
+  },
+  {
+    url: 'https://www.youtube.com/watch?v=4NRXx6U8ABQ',
+    videoId: '4NRXx6U8ABQ',
+    title: 'Blinding Lights',
+    artist: 'The Weeknd',
+    art: 'https://i.ytimg.com/vi/4NRXx6U8ABQ/mqdefault.jpg',
+    duration: 200,
+  },
+  {
+    url: 'https://www.youtube.com/watch?v=hT_nvWreIhg',
+    videoId: 'hT_nvWreIhg',
+    title: 'Counting Stars',
+    artist: 'OneRepublic',
+    art: 'https://i.ytimg.com/vi/hT_nvWreIhg/mqdefault.jpg',
+    duration: 284,
+  },
+  {
+    url: 'https://www.youtube.com/watch?v=09R8_2nJtjg',
+    videoId: '09R8_2nJtjg',
+    title: 'Sugar',
+    artist: 'Maroon 5',
+    art: 'https://i.ytimg.com/vi/09R8_2nJtjg/mqdefault.jpg',
+    duration: 302,
+  },
+];
+
+function extractYouTubeId(input?: string): string | undefined {
+  if (!input) return undefined;
+  const s = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+  const m1 = s.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+  if (m1) return m1[1];
+  const m2 = s.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);
+  if (m2) return m2[1];
+  const m3 = s.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/);
+  if (m3) return m3[1];
+  return undefined;
+}
+
+function normalizePrimaryArtist(rawArtist: string, rawTitle?: string): string {
+  let base = (rawArtist || '').trim();
+  // If rawTitle has "Artist - Title" and rawArtist looks generic or like a label, extract artist from title
+  if (rawTitle && rawTitle.includes(' - ')) {
+    const titleArtist = rawTitle.split(' - ')[0].trim();
+    if (
+      titleArtist &&
+      titleArtist.length <= 40 &&
+      (!base ||
+        /youtube|online|live audio|spotify|records|vevo|entertainment|channel|ramen/i.test(base))
+    ) {
+      base = titleArtist;
+    }
+  }
+  return base
+    .toLowerCase()
+    .replace(/\s*-\s*topic$/i, '')
+    .split(/\s*(?:,|&|\bfeat\.?\b|\bft\.?\b|\bx\b|\bwith\b|•|\/)\s*/i)[0]
+    .replace(/[^a-z0-9\u00c0-\u024f\u4e00-\u9fff]+/g, ' ')
+    .trim();
+}
+
+function normalizeCoreSongTitle(rawTitle: string, rawArtist?: string): string {
+  let t = (rawTitle || '').toLowerCase();
+  // Cut pipe clauses like "Song Name | Movie | Official Video"
+  if (t.includes('|')) {
+    t = t.split('|')[0];
+  }
+  // Remove bracketed/parenthetical suffixes (Official Video, Lyrics, Remix, Stripped, BPM, Live, Sub Indo, etc.)
+  t = t
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/【[^】]*】/g, ' ')
+    .replace(/《([^》]*)》/g, ' $1 ');
+
+  // If title is "Artist - Song Title", strip artist prefix
+  if (t.includes(' - ')) {
+    const parts = t.split(' - ').map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const pArtist = normalizePrimaryArtist(rawArtist || '');
+      const firstNorm = parts[0].replace(/[^a-z0-9\u00c0-\u024f\u4e00-\u9fff]+/g, ' ').trim();
+      if (!pArtist || firstNorm.includes(pArtist) || pArtist.includes(firstNorm) || parts[0].length < 32) {
+        t = parts.slice(1).join(' ');
+      }
+    }
+  } else if (t.includes(': ')) {
+    const parts = t.split(': ').map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2 && parts[0].length < 28) {
+      t = parts.slice(1).join(' ');
+    }
+  }
+
+  // Strip trailing noise keywords
+  t = t
+    .replace(
+      /\b(official\s+music\s+video|official\s+video|official\s+audio|official\s+lyric\s+video|lyric\s+video|lyrics|audio|full\s+video|mv|m\/v|hd|hq|4k|remastered|remaster|visualizer|stripped\s+down|live\s+session)\b/gi,
+      ' '
+    )
+    .replace(/\b(feat\.?|ft\.?)\s+.*$/i, ' ')
+    .replace(/[^a-z0-9\u00c0-\u024f\u4e00-\u9fff]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return t || (rawTitle || '').toLowerCase().trim();
+}
+
+function getTrackFingerprints(item: {
+  url?: string;
+  videoId?: string;
+  title: string;
+  artist: string;
+}): string[] {
+  const keys: string[] = [];
+  const vid = item.videoId || extractYouTubeId(item.url);
+  if (vid) keys.push(`vid:${vid}`);
+  if (item.url) keys.push(`url:${item.url.trim().toLowerCase()}`);
+
+  const pArtist = normalizePrimaryArtist(item.artist, item.title);
+  const cTitle = normalizeCoreSongTitle(item.title, item.artist);
+  if (pArtist && cTitle) {
+    keys.push(`pair:${pArtist}::${cTitle}`);
+  }
+  if (cTitle && cTitle.length >= 5) {
+    keys.push(`core:${cTitle}`);
+  }
+  return keys;
+}
 
 export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mode, setModeState] = useState<IslandMode>('music');
@@ -40,52 +179,200 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [deviceFrame, setDeviceFrame] = useState<boolean>(false);
   const [crtScanlines, setCrtScanlines] = useState<boolean>(true);
   const [musicVolume, setMusicVolumeState] = useState<number>(0.6);
-  const [musicSource, setMusicSourceState] = useState<'chiptune' | 'youtube' | 'spotify' | 'stream'>('stream');
+  const [musicSource, setMusicSourceState] = useState<'youtube' | 'spotify' | 'stream'>('stream');
   const [youtubeVideoId] = useState<string>('jfKfPfyJRdk');
   const [spotifyTrackId, setSpotifyTrackId] = useState<string>('4cOdK2wGLETKBW3PvgPWqT');
+  const [mixQueue, setMixQueue] = useState<MixQueueItem[]>([]);
+
   const htmlAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeLoadTokenRef = useRef<number>(0);
+  const isSwitchingTrackRef = useRef<boolean>(false);
+  const skipDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoPlayMixRef = useRef<boolean>(true);
-  const playedHistoryRef = useRef<Set<string>>(new Set());
-  const currentArtistRef = useRef<string>('The Weeknd');
-  const currentTitleRef = useRef<string>('Blinding Lights');
+  const musicVolumeRef = useRef<number>(0.6);
+
+  // Strict session-wide never-repeat tracking + ordered Back/Next history
+  const playedFingerprintsRef = useRef<Set<string>>(new Set());
+  const mixQueueRef = useRef<MixQueueItem[]>([]);
+  const historyStackRef = useRef<MixQueueItem[]>([]);
+  const historyCursorRef = useRef<number>(-1);
+  const currentTrackRef = useRef<MixQueueItem | null>(null);
+  const pendingMixFetchRef = useRef<Promise<MixQueueItem[]> | null>(null);
+  const consecutiveFailCountRef = useRef<number>(0);
 
   useEffect(() => {
     autoPlayMixRef.current = autoPlayMix;
   }, [autoPlayMix]);
-  const streamPlaylistRef = useRef<{ url: string; title: string; artist: string; art: string; duration?: number }[]>([
-    {
-      url: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/19/d6/60/19d660ff-e3a9-8377-15a3-ce4b28e89cac/mzaf_18422426156481158187.plus.aac.p.m4a',
-      title: 'Blinding Lights',
-      artist: 'The Weeknd',
-      art: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/100x100bb.jpg',
-      duration: 200,
-    },
-    {
-      url: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ae/6a/21/ae6a2188-3402-214d-be3e-10473798d770/mzaf_1639432720182834181.plus.aac.p.m4a',
-      title: 'Never Gonna Give You Up',
-      artist: 'Rick Astley',
-      art: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/db/9e/2a/db9e2ae0-cb9f-f2a9-2774-de399dff2580/4099964133639.jpg/100x100bb.jpg',
-      duration: 213,
-    },
-    {
-      url: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/69/69/d0/6969d05d-96e4-3a65-b608-2abcad8f60a6/mzaf_5958289193447409525.plus.aac.p.m4a',
-      title: 'Coffee Break - Lo-Fi Chill Cafe',
-      artist: 'FM STAR (Lofi Records)',
-      art: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/26/a0/43/26a043d7-151b-32ed-6358-8773de1a1085/4550796537359_cover.jpg/100x100bb.jpg',
-      duration: 166,
-    },
-    {
-      url: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bc/45/b1/bc45b1ec-8b86-cc6f-a73c-fcb7493a24ba/mzaf_11040802461335981372.plus.aac.p.m4a',
-      title: 'Freestyler (Synthwave Retro Beat)',
-      artist: 'Aries Beats',
-      art: 'https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/80/28/cc/8028cca3-8641-0304-f469-3bcdbcc82f33/4050215702370.jpg/100x100bb.jpg',
-      duration: 252,
-    },
-  ]);
-  const streamIdxRef = useRef<number>(0);
+
+  useEffect(() => {
+    musicVolumeRef.current = musicVolume;
+  }, [musicVolume]);
 
   const audio = useAudioFeedback(soundEnabled);
+
+  const syncMixQueueState = useCallback((nextQueue: MixQueueItem[]) => {
+    mixQueueRef.current = nextQueue;
+    setMixQueue(nextQueue);
+  }, []);
+
+  const isTrackAlreadyPlayed = useCallback((candidate: MixQueueItem): boolean => {
+    const keys = getTrackFingerprints(candidate);
+    return keys.some((k) => playedFingerprintsRef.current.has(k));
+  }, []);
+
+  const markTrackPlayed = useCallback((track: MixQueueItem) => {
+    const keys = getTrackFingerprints(track);
+    for (const k of keys) {
+      playedFingerprintsRef.current.add(k);
+    }
+  }, []);
+
+  // Build diverse YouTube Mix order: deduplicate, cap seed artist, and prevent consecutive same-artist tracks
+  const buildDiverseMixOrder = useCallback(
+    (rawCandidates: MixQueueItem[], seedArtist: string, existingQueue: MixQueueItem[] = []): MixQueueItem[] => {
+      const seedPrimary = normalizePrimaryArtist(seedArtist);
+      const localSeen = new Set<string>();
+
+      for (const existing of existingQueue) {
+        for (const k of getTrackFingerprints(existing)) {
+          localSeen.add(k);
+        }
+      }
+
+      const artistCounts = new Map<string, number>();
+      const validPool: Array<{ item: MixQueueItem; primaryArtist: string }> = [];
+
+      for (const item of rawCandidates) {
+        if (!item.title) continue;
+        if (isTrackAlreadyPlayed(item)) continue;
+
+        const keys = getTrackFingerprints(item);
+        if (keys.some((k) => localSeen.has(k))) continue;
+
+        const pArtist = normalizePrimaryArtist(item.artist, item.title);
+        const countForArtist = artistCounts.get(pArtist) || 0;
+
+        // Like YouTube Mix: allow at most 2 tracks from the seed artist and max 2 from any single artist per batch
+        const maxAllowed = pArtist && pArtist === seedPrimary ? 2 : 2;
+        if (pArtist && countForArtist >= maxAllowed) continue;
+
+        for (const k of keys) localSeen.add(k);
+        if (pArtist) artistCounts.set(pArtist, countForArtist + 1);
+        validPool.push({ item, primaryArtist: pArtist });
+      }
+
+      // Interleave so no two adjacent songs share the same artist, and the very first Mix song is a DIFFERENT artist from seed
+      const result: MixQueueItem[] = [];
+      const remaining = [...validPool];
+      let lastArtist =
+        existingQueue.length > 0
+          ? normalizePrimaryArtist(
+              existingQueue[existingQueue.length - 1].artist,
+              existingQueue[existingQueue.length - 1].title
+            )
+          : seedPrimary;
+
+      while (remaining.length > 0) {
+        let pickIdx = remaining.findIndex(
+          (entry) => !entry.primaryArtist || entry.primaryArtist !== lastArtist
+        );
+        if (pickIdx === -1) {
+          pickIdx = 0;
+        }
+        const [picked] = remaining.splice(pickIdx, 1);
+        result.push(picked.item);
+        lastArtist = picked.primaryArtist;
+      }
+
+      return result;
+    },
+    [isTrackAlreadyPlayed]
+  );
+
+  // Fetch genuine YouTube Radio Mix (`RD<videoId>`) via Electron, with multi-artist genre fallback for web mode
+  const fetchMixRecommendations = useCallback(
+    async (seed: MixQueueItem, replaceQueue: boolean): Promise<MixQueueItem[]> => {
+      const fetchTask = (async (): Promise<MixQueueItem[]> => {
+        let fetched: MixQueueItem[] = [];
+
+        // 1. Primary: Real YouTube Radio Mix (`RD<videoId>`) via yt-dlp in Electron
+        if (typeof window !== 'undefined' && (window as any).electronAPI?.getYouTubeMix) {
+          try {
+            const ytMix = await (window as any).electronAPI.getYouTubeMix({
+              videoId: seed.videoId || extractYouTubeId(seed.url),
+              url: seed.url,
+              title: seed.title,
+              artist: seed.artist,
+            });
+            if (Array.isArray(ytMix) && ytMix.length > 0) {
+              fetched = ytMix.map((m: any) => ({
+                url: m.url || `https://www.youtube.com/watch?v=${m.videoId}`,
+                videoId: m.videoId || extractYouTubeId(m.url),
+                title: m.title,
+                artist: m.artist || 'YouTube Music',
+                art:
+                  m.art ||
+                  (m.videoId ? `https://i.ytimg.com/vi/${m.videoId}/mqdefault.jpg` : DEFAULT_FALLBACK_ART),
+                duration: m.duration || 210,
+              }));
+            }
+          } catch {}
+        }
+
+        // 2. Fallback (Web mode or if RD playlist was unavailable): Genre-based multi-artist discovery (NEVER single-artist spam!)
+        if (fetched.length < 4) {
+          try {
+            const seedLookup = await fetch(
+              `https://itunes.apple.com/search?term=${encodeURIComponent(
+                `${seed.artist} ${seed.title}`.trim()
+              )}&media=music&entity=song&limit=3`
+            ).then((r) => r.json());
+            const genre = seedLookup?.results?.[0]?.primaryGenreName || 'Pop';
+            const genreRes = await fetch(
+              `https://itunes.apple.com/search?term=${encodeURIComponent(
+                `${genre} hits`
+              )}&media=music&entity=song&limit=35`
+            ).then((r) => r.json());
+
+            if (Array.isArray(genreRes?.results)) {
+              const webCandidates: MixQueueItem[] = genreRes.results
+                .filter((r: any) => r.trackName && r.artistName)
+                .map((r: any) => ({
+                  url:
+                    typeof window !== 'undefined' && (window as any).electronAPI?.getFullAudioUrl
+                      ? `${r.artistName} - ${r.trackName}`
+                      : r.previewUrl || `${r.artistName} - ${r.trackName}`,
+                  title: r.trackName,
+                  artist: r.artistName,
+                  art: r.artworkUrl100 || DEFAULT_FALLBACK_ART,
+                  duration: r.trackTimeMillis ? Math.round(r.trackTimeMillis / 1000) : 210,
+                }));
+              fetched = [...fetched, ...webCandidates];
+            }
+          } catch {}
+        }
+
+        const baseQueue = replaceQueue
+          ? []
+          : mixQueueRef.current.filter((item) => !isTrackAlreadyPlayed(item));
+        const diverseAdditions = buildDiverseMixOrder(fetched, seed.artist, baseQueue);
+        const updatedQueue = [...baseQueue, ...diverseAdditions];
+        syncMixQueueState(updatedQueue);
+        return updatedQueue;
+      })();
+
+      pendingMixFetchRef.current = fetchTask;
+      try {
+        return await fetchTask;
+      } finally {
+        if (pendingMixFetchRef.current === fetchTask) {
+          pendingMixFetchRef.current = null;
+        }
+      }
+    },
+    [buildDiverseMixOrder, isTrackAlreadyPlayed, syncMixQueueState]
+  );
 
   // Sync mode triggers from Electron native system tray
   useEffect(() => {
@@ -102,7 +389,6 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
-  // Sync music state from chiptune engine
   const [music, setMusic] = useState<MusicTrack>({
     id: '',
     title: '',
@@ -156,40 +442,68 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [notification, setNotification] = useState<NotificationState>({
     id: '1',
     title: 'ACHIEVEMENT UNLOCKED',
-    message: '+500 EXP: 8-Bit Groove',
+    message: '+500 EXP: Dynamic Groove',
     iconType: 'success',
     accentColor: '#10B981',
   });
 
   const notificationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const advanceMixNextRef = useRef<(fromEnded?: boolean) => void>(() => {});
 
-  // Initialize HTML5 Audio Stream Element
+  // Initialize HTML5 Audio Stream Element with strict race-condition guards
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const audioEl = new Audio();
     audioEl.volume = 0.6;
     audioEl.loop = false;
+    audioEl.preload = 'auto';
 
     const onTimeUpdate = () => {
-      setMusic((prev) => ({
-        ...prev,
-        currentTime: Math.floor(audioEl.currentTime || 0),
-        duration:
-          Number.isFinite(audioEl.duration) && audioEl.duration > 0
-            ? Math.floor(audioEl.duration)
-            : prev.duration || 200,
-      }));
+      if (isSwitchingTrackRef.current) return;
+      const curTime = Math.floor(audioEl.currentTime || 0);
+      const dur =
+        Number.isFinite(audioEl.duration) && audioEl.duration > 0
+          ? Math.floor(audioEl.duration)
+          : 0;
+      setMusic((prev) => {
+        const nextDur = dur > 0 ? dur : prev.duration || 200;
+        if (prev.currentTime === curTime && prev.duration === nextDur) return prev;
+        return {
+          ...prev,
+          currentTime: curTime,
+          duration: nextDur,
+        };
+      });
     };
 
     const onPlay = () => {
+      isSwitchingTrackRef.current = false;
+      consecutiveFailCountRef.current = 0;
       setMusic((prev) => ({ ...prev, isPlaying: true, isLoadingAudio: false }));
+
+      // Prefetch the upcoming #1 Mix track stream URL into RAM after 2s of stable playback so Next/Mix is instant
+      if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
+      prefetchTimerRef.current = setTimeout(() => {
+        const nextUp = mixQueueRef.current.find((item) => !isTrackAlreadyPlayed(item));
+        if (nextUp && (window as any).electronAPI?.prefetchAudioUrl) {
+          const isDirectCustomUrl =
+            (nextUp.url.startsWith('http://') || nextUp.url.startsWith('https://')) &&
+            !nextUp.url.includes('itunes.apple.com');
+          const query = isDirectCustomUrl ? nextUp.url : `${nextUp.artist} ${nextUp.title}`.trim();
+          (window as any).electronAPI.prefetchAudioUrl(query).catch(() => {});
+        }
+      }, 2200);
     };
 
     const onPause = () => {
+      // Ignore transient pause events triggered programmatically while switching/skipping tracks
+      if (isSwitchingTrackRef.current) return;
+      if (audioEl.ended) return;
       setMusic((prev) => ({ ...prev, isPlaying: false }));
     };
 
     const onLoadedMetadata = () => {
+      if (isSwitchingTrackRef.current) return;
       if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
         setMusic((prev) => ({
           ...prev,
@@ -199,76 +513,14 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     };
 
-    const onEnded = async () => {
-      // YouTube Play Mix style auto-advance to next or related song!
+    const onEnded = () => {
+      if (isSwitchingTrackRef.current) return;
       if (!autoPlayMixRef.current) {
         audioEl.currentTime = 0;
         audioEl.play().catch(() => {});
         return;
       }
-
-      const list = streamPlaylistRef.current;
-      // Try next unplayed song in current queue first
-      if (list.length > 1) {
-        const nextIdx = (streamIdxRef.current + 1) % list.length;
-        const candidate = list[nextIdx];
-        const key = `${candidate.artist}-${candidate.title}`.toLowerCase();
-        if (!playedHistoryRef.current.has(key) || nextIdx !== 0) {
-          streamIdxRef.current = nextIdx;
-          loadStreamTrackRef.current(
-            candidate.url,
-            candidate.title,
-            candidate.artist,
-            candidate.art,
-            candidate.duration
-          );
-          return;
-        }
-      }
-
-      // Fetch fresh related songs for Play Mix based on current artist
-      try {
-        const artistQuery = currentArtistRef.current || 'Popular Hits';
-        const res = await fetch(
-          `https://itunes.apple.com/search?term=${encodeURIComponent(artistQuery)}&media=music&entity=song&limit=15`
-        );
-        const data = await res.json();
-        if (data?.results && data.results.length > 0) {
-          const candidates = data.results.filter((r: any) => {
-            const k = `${r.artistName}-${r.trackName}`.toLowerCase();
-            return (
-              r.trackName &&
-              r.trackName.toLowerCase() !== currentTitleRef.current.toLowerCase() &&
-              !playedHistoryRef.current.has(k)
-            );
-          });
-          const picked = candidates[0] || data.results[Math.floor(Math.random() * data.results.length)];
-          if (picked) {
-            const dur = picked.trackTimeMillis ? Math.round(picked.trackTimeMillis / 1000) : 210;
-            loadStreamTrackRef.current(
-              picked.previewUrl || picked.trackName,
-              picked.trackName,
-              picked.artistName || artistQuery,
-              picked.artworkUrl100,
-              dur
-            );
-            return;
-          }
-        }
-      } catch {}
-
-      // Fallback to next item in playlist
-      if (list.length > 0) {
-        streamIdxRef.current = (streamIdxRef.current + 1) % list.length;
-        const nextItem = list[streamIdxRef.current];
-        loadStreamTrackRef.current(
-          nextItem.url,
-          nextItem.title,
-          nextItem.artist,
-          nextItem.art,
-          nextItem.duration
-        );
-      }
+      advanceMixNextRef.current(true);
     };
 
     audioEl.addEventListener('timeupdate', onTimeUpdate);
@@ -279,6 +531,8 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     htmlAudioRef.current = audioEl;
 
     return () => {
+      if (skipDebounceTimerRef.current) clearTimeout(skipDebounceTimerRef.current);
+      if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
       audioEl.pause();
       audioEl.removeEventListener('timeupdate', onTimeUpdate);
       audioEl.removeEventListener('play', onPlay);
@@ -286,52 +540,27 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       audioEl.removeEventListener('loadedmetadata', onLoadedMetadata);
       audioEl.removeEventListener('ended', onEnded);
     };
-  }, []);
+  }, [isTrackAlreadyPlayed]);
 
-  // Subscribe to Chiptune Engine state changes
-  useEffect(() => {
-    const unsubscribe = chiptuneEngine.subscribe(() => {
-      const cur = chiptuneEngine.getCurrentTrack();
-      const isPlay = chiptuneEngine.getIsPlaying();
-      const time = chiptuneEngine.getElapsedTime();
-
-      setMusic((prev) => {
-        if (!isPlay && prev.audioUrl) return prev;
-        return {
-          ...prev,
-          id: cur.id,
-          title: cur.title,
-          artist: cur.artist,
-          album: cur.album,
-          albumArt: cur.albumArt,
-          duration: cur.duration,
-          currentTime: time,
-          isPlaying: isPlay,
-          audioUrl: undefined,
-        };
-      });
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, []);
-
-  // Real Laptop Battery Sync (jika didukung peramban/OS)
+  // Real Laptop Battery Sync
   useEffect(() => {
     if (typeof navigator !== 'undefined' && 'getBattery' in navigator) {
-      (navigator as any).getBattery().then((bm: any) => {
-        const updateBattery = () => {
-          setBattery((prev) => ({
-            ...prev,
-            level: Math.round(bm.level * 100),
-            isCharging: bm.charging,
-            deviceName: 'LAPTOP DASHBOARD',
-          }));
-        };
-        updateBattery();
-        bm.addEventListener('levelchange', updateBattery);
-        bm.addEventListener('chargingchange', updateBattery);
-      }).catch(() => {});
+      (navigator as any)
+        .getBattery()
+        .then((bm: any) => {
+          const updateBattery = () => {
+            setBattery((prev) => ({
+              ...prev,
+              level: Math.round(bm.level * 100),
+              isCharging: bm.charging,
+              deviceName: 'LAPTOP DASHBOARD',
+            }));
+          };
+          updateBattery();
+          bm.addEventListener('levelchange', updateBattery);
+          bm.addEventListener('chargingchange', updateBattery);
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -351,284 +580,466 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const stopAllEngines = useCallback(() => {
-    chiptuneEngine.pause();
+    isSwitchingTrackRef.current = true;
     if (htmlAudioRef.current) {
       htmlAudioRef.current.pause();
     }
+    isSwitchingTrackRef.current = false;
   }, []);
 
-  const setMusicSource = useCallback((source: 'chiptune' | 'youtube' | 'spotify' | 'stream') => {
-    audio.playPixelCoin();
-    if (source !== 'chiptune') {
-      chiptuneEngine.pause();
-    }
-    if (source !== 'stream' && htmlAudioRef.current) {
-      htmlAudioRef.current.pause();
-    }
-    setMusicSourceState(source);
-  }, [audio]);
+  const setMusicSource = useCallback(
+    (source: 'youtube' | 'spotify' | 'stream') => {
+      audio.playPixelCoin();
+      if (source !== 'stream' && htmlAudioRef.current) {
+        isSwitchingTrackRef.current = true;
+        htmlAudioRef.current.pause();
+        isSwitchingTrackRef.current = false;
+      }
+      setMusicSourceState(source);
+    },
+    [audio]
+  );
 
-  const loadStreamTrack = useCallback((
-    audioUrl: string,
-    title: string,
-    artist: string,
-    albumArt?: string,
-    durationSec?: number
-  ) => {
-    audio.playPixelPowerUp();
-    chiptuneEngine.pause();
-    if (htmlAudioRef.current) {
-      htmlAudioRef.current.pause();
-    }
-    setMusicSourceState('stream');
+  // Core internal playback starter with instant optimistic UI + optional debounce for rapid skipping
+  const startTrackInternal = useCallback(
+    (
+      track: MixQueueItem,
+      options: {
+        isNewSeed: boolean;
+        recordInHistory: boolean;
+        debounceMs?: number;
+      }
+    ) => {
+      const { isNewSeed, recordInHistory, debounceMs = 0 } = options;
 
-    const loadToken = ++activeLoadTokenRef.current;
-    const hasElectronFullAudio =
-      typeof window !== 'undefined' && Boolean((window as any).electronAPI?.getFullAudioUrl);
+      if (skipDebounceTimerRef.current) {
+        clearTimeout(skipDebounceTimerRef.current);
+        skipDebounceTimerRef.current = null;
+      }
+      if (prefetchTimerRef.current) {
+        clearTimeout(prefetchTimerRef.current);
+        prefetchTimerRef.current = null;
+      }
 
-    currentTitleRef.current = title || 'Online Music Stream';
-    currentArtistRef.current = artist || 'Live Audio';
-    playedHistoryRef.current.add(`${currentArtistRef.current}-${currentTitleRef.current}`.toLowerCase());
+      isSwitchingTrackRef.current = true;
+      if (htmlAudioRef.current && !htmlAudioRef.current.paused) {
+        htmlAudioRef.current.pause();
+      }
 
-    // Automatically populate Play Mix queue with related songs in background if queue is small
-    if (artist && artist !== 'Live Audio') {
-      fetch(
-        `https://itunes.apple.com/search?term=${encodeURIComponent(artist)}&media=music&entity=song&limit=10`
-      )
-        .then((r) => r.json())
-        .then((data) => {
-          if (data?.results && data.results.length > 1) {
-            const mixTracks = data.results
-              .filter((r: any) => r.trackName)
-              .map((r: any) => ({
-                url: r.previewUrl || r.trackName,
-                title: r.trackName,
-                artist: r.artistName || artist,
-                art: r.artworkUrl100 || albumArt || '',
-                duration: r.trackTimeMillis ? Math.round(r.trackTimeMillis / 1000) : 210,
-              }));
-            if (mixTracks.length > 0) {
-              streamPlaylistRef.current = mixTracks;
-              const curIdx = mixTracks.findIndex(
-                (t: any) => t.title.toLowerCase() === (title || '').toLowerCase()
-              );
-              streamIdxRef.current = curIdx >= 0 ? curIdx : 0;
+      setMusicSourceState('stream');
+      const loadToken = ++activeLoadTokenRef.current;
+
+      const resolvedVid = track.videoId || extractYouTubeId(track.url);
+      const normalizedTrack: MixQueueItem = {
+        ...track,
+        videoId: resolvedVid,
+        title: track.title || 'Online Music Stream',
+        artist: track.artist || 'YouTube Music',
+        art:
+          track.art ||
+          (resolvedVid
+            ? `https://i.ytimg.com/vi/${resolvedVid}/mqdefault.jpg`
+            : DEFAULT_FALLBACK_ART),
+        duration: track.duration || 210,
+      };
+
+      currentTrackRef.current = normalizedTrack;
+      markTrackPlayed(normalizedTrack);
+
+      // Remove from forward mix queue if it was sitting there
+      if (!isNewSeed && mixQueueRef.current.length > 0) {
+        const filteredQueue = mixQueueRef.current.filter((q) => !isTrackAlreadyPlayed(q));
+        if (filteredQueue.length !== mixQueueRef.current.length) {
+          syncMixQueueState(filteredQueue);
+        }
+      }
+
+      // Push to Back/Next history stack when navigating forward or selecting a song
+      if (recordInHistory) {
+        const truncated = historyStackRef.current.slice(0, historyCursorRef.current + 1);
+        truncated.push(normalizedTrack);
+        if (truncated.length > 60) {
+          truncated.shift();
+        }
+        historyStackRef.current = truncated;
+        historyCursorRef.current = truncated.length - 1;
+      }
+
+      const hasElectronFullAudio =
+        typeof window !== 'undefined' && Boolean((window as any).electronAPI?.getFullAudioUrl);
+
+      // Update UI immediately (0ms) without layout shifts or pause flicker
+      setMusic({
+        id: normalizedTrack.videoId || normalizedTrack.url || normalizedTrack.title,
+        videoId: normalizedTrack.videoId,
+        title: normalizedTrack.title,
+        artist: normalizedTrack.artist,
+        album: 'YouTube Mix Audio',
+        albumArt: normalizedTrack.art,
+        duration: normalizedTrack.duration || 210,
+        currentTime: 0,
+        isPlaying: true,
+        audioUrl: normalizedTrack.url,
+        isLoadingAudio: hasElectronFullAudio,
+      });
+
+      const executeStreamLoad = () => {
+        if (loadToken !== activeLoadTokenRef.current) return;
+
+        // Refresh or top-up YouTube Radio Mix in background once user lands on the track
+        if (isNewSeed) {
+          fetchMixRecommendations(normalizedTrack, true).catch(() => {});
+        } else if (mixQueueRef.current.length < 6 && !pendingMixFetchRef.current) {
+          fetchMixRecommendations(normalizedTrack, false).catch(() => {});
+        }
+
+        const playResolvedStream = (
+          finalUrl: string,
+          finalDuration?: number,
+          discoveredVideoId?: string
+        ) => {
+          if (loadToken !== activeLoadTokenRef.current) return;
+          const audioEl = htmlAudioRef.current;
+          if (!audioEl) return;
+
+          if (discoveredVideoId && !normalizedTrack.videoId) {
+            normalizedTrack.videoId = discoveredVideoId;
+            markTrackPlayed(normalizedTrack);
+            // If this was a search-by-text seed without a known videoId earlier, fetch real RD<videoId> Mix now!
+            if (isNewSeed || mixQueueRef.current.length < 4) {
+              fetchMixRecommendations(normalizedTrack, isNewSeed).catch(() => {});
             }
           }
-        })
-        .catch(() => {});
-    }
 
-    setMusic({
-      id: audioUrl || title,
-      title: title || 'Online Music Stream',
-      artist: artist || 'Live Audio',
-      album: 'Full Track Audio',
-      albumArt: albumArt || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=160&auto=format&fit=crop&q=80',
-      duration: durationSec || 210,
-      currentTime: 0,
-      isPlaying: true,
-      audioUrl,
-      isLoadingAudio: hasElectronFullAudio,
-    });
-
-    const playDirectUrl = (finalUrl: string, finalDuration?: number) => {
-      if (loadToken !== activeLoadTokenRef.current) return;
-      if (!htmlAudioRef.current) return;
-      if (finalDuration && finalDuration > 0) {
-        setMusic((prev) => ({
-          ...prev,
-          duration: finalDuration,
-          audioUrl: finalUrl,
-          isLoadingAudio: false,
-        }));
-      } else {
-        setMusic((prev) => ({
-          ...prev,
-          audioUrl: finalUrl,
-          isLoadingAudio: false,
-        }));
-      }
-      htmlAudioRef.current.src = finalUrl;
-      htmlAudioRef.current.currentTime = 0;
-      htmlAudioRef.current.volume = musicVolume;
-      htmlAudioRef.current.play().catch(() => {
-        setMusicSourceState('chiptune');
-        chiptuneEngine.playTrack(0);
-      });
-    };
-
-    // If running in Electron desktop app, resolve full-length track from 0:00 via local yt-dlp SoundCloud extraction!
-    if (hasElectronFullAudio) {
-      const isDirectCustomUrl =
-        (audioUrl.startsWith('http://') || audioUrl.startsWith('https://')) &&
-        !audioUrl.includes('itunes.apple.com');
-      const searchQuery = isDirectCustomUrl
-        ? audioUrl
-        : `${artist ? artist + ' ' : ''}${title}`.trim();
-
-      (window as any).electronAPI
-        .getFullAudioUrl(searchQuery)
-        .then((fullData: any) => {
-          if (loadToken !== activeLoadTokenRef.current) return;
-          if (fullData && fullData.audioUrl) {
-            playDirectUrl(fullData.audioUrl, fullData.duration || durationSec);
-          } else {
-            // Never play 30s chorus preview if user wants full song; fallback to full Chiptune synth if offline
-            setMusic((prev) => ({ ...prev, isLoadingAudio: false }));
-            setMusicSourceState('chiptune');
-            chiptuneEngine.playTrack(0);
-          }
-        })
-        .catch(() => {
-          if (loadToken !== activeLoadTokenRef.current) return;
-          setMusic((prev) => ({ ...prev, isLoadingAudio: false }));
-          setMusicSourceState('chiptune');
-          chiptuneEngine.playTrack(0);
-        });
-    } else {
-      playDirectUrl(audioUrl, durationSec);
-    }
-  }, [audio, musicVolume]);
-
-  const loadStreamTrackRef = useRef(loadStreamTrack);
-  useEffect(() => {
-    loadStreamTrackRef.current = loadStreamTrack;
-  }, [loadStreamTrack]);
-
-  const playChiptuneTrack = useCallback((trackIndex: number = 0) => {
-    audio.playPixelPowerUp();
-    activeLoadTokenRef.current++;
-    if (htmlAudioRef.current) {
-      htmlAudioRef.current.pause();
-    }
-    setMusicSourceState('chiptune');
-    chiptuneEngine.playTrack(trackIndex);
-  }, [audio]);
-
-  const searchAndPlayMusic = useCallback(async (query: string) => {
-    const trimmed = query.trim();
-    if (!trimmed) return;
-    audio.playPixelPowerUp();
-
-    // If running in Electron desktop app, prioritize exact YouTube / Multi-source query directly so any song or long mix plays accurately!
-    if (typeof window !== 'undefined' && (window as any).electronAPI?.searchMultiSource) {
-      try {
-        const ytItems = await (window as any).electronAPI.searchMultiSource(trimmed);
-        if (Array.isArray(ytItems) && ytItems.length > 0) {
-          const top = ytItems[0];
-          streamPlaylistRef.current = ytItems.map((item: any) => ({
-            url: item.urlOrId,
-            title: item.title,
-            artist: item.artist,
-            art: item.art,
-            duration: item.durationSec || 210,
+          setMusic((prev) => ({
+            ...prev,
+            videoId: discoveredVideoId || prev.videoId,
+            duration: finalDuration && finalDuration > 0 ? finalDuration : prev.duration,
+            audioUrl: finalUrl,
+            isLoadingAudio: false,
+            isPlaying: true,
           }));
-          streamIdxRef.current = 0;
-          loadStreamTrack(top.urlOrId, top.title, top.artist, top.art, top.durationSec);
-          return;
-        }
-      } catch {}
-    }
 
-    try {
-      const res = await fetch(
-        `https://itunes.apple.com/search?term=${encodeURIComponent(trimmed)}&media=music&entity=song&limit=5`
-      );
-      const data = await res.json();
-      if (data?.results && data.results.length > 0) {
-        const track = data.results.find((r: any) => r.trackName) || data.results[0];
-        if (track) {
-          streamPlaylistRef.current = data.results
-            .filter((r: any) => r.trackName)
-            .map((r: any) => ({
-              url: `${r.artistName} - ${r.trackName}`,
-              title: r.trackName || trimmed,
-              artist: r.artistName || 'Online Artist',
-              art: r.artworkUrl100 || '',
-              duration: r.trackTimeMillis ? Math.round(r.trackTimeMillis / 1000) : 210,
-            }));
-          streamIdxRef.current = 0;
-          const fullDur = track.trackTimeMillis ? Math.round(track.trackTimeMillis / 1000) : 210;
-          loadStreamTrack(
-            `${track.artistName} - ${track.trackName}`,
-            track.trackName || trimmed,
-            track.artistName || 'Online Artist',
-            track.artworkUrl100,
-            fullDur
-          );
+          isSwitchingTrackRef.current = false;
+          audioEl.src = finalUrl;
+          audioEl.currentTime = 0;
+          audioEl.volume = musicVolumeRef.current;
+          audioEl.play().catch((err) => {
+            if (loadToken !== activeLoadTokenRef.current) return;
+            // Ignore AbortError caused by rapid user skips
+            if (err && (err.name === 'AbortError' || String(err).includes('interrupted'))) {
+              return;
+            }
+            setMusic((prev) => ({ ...prev, isPlaying: false, isLoadingAudio: false }));
+          });
+        };
+
+        if (hasElectronFullAudio) {
+          const isDirectCustomUrl =
+            (normalizedTrack.url.startsWith('http://') ||
+              normalizedTrack.url.startsWith('https://')) &&
+            !normalizedTrack.url.includes('itunes.apple.com');
+          const searchQuery = isDirectCustomUrl
+            ? normalizedTrack.url
+            : `${normalizedTrack.artist ? normalizedTrack.artist + ' ' : ''}${normalizedTrack.title}`.trim();
+
+          (window as any).electronAPI
+            .getFullAudioUrl(searchQuery)
+            .then((fullData: any) => {
+              if (loadToken !== activeLoadTokenRef.current) return;
+              if (fullData && fullData.audioUrl) {
+                playResolvedStream(
+                  fullData.audioUrl,
+                  fullData.duration || normalizedTrack.duration,
+                  fullData.videoId
+                );
+              } else {
+                isSwitchingTrackRef.current = false;
+                // Auto-skip broken/unavailable video once or twice instead of getting stuck
+                if (consecutiveFailCountRef.current < 2 && mixQueueRef.current.length > 0) {
+                  consecutiveFailCountRef.current += 1;
+                  advanceMixNextRef.current(false);
+                } else {
+                  setMusic((prev) => ({ ...prev, isLoadingAudio: false, isPlaying: false }));
+                }
+              }
+            })
+            .catch(() => {
+              if (loadToken !== activeLoadTokenRef.current) return;
+              isSwitchingTrackRef.current = false;
+              setMusic((prev) => ({ ...prev, isLoadingAudio: false, isPlaying: false }));
+            });
+        } else {
+          playResolvedStream(normalizedTrack.url, normalizedTrack.duration);
+        }
+      };
+
+      if (debounceMs > 0) {
+        skipDebounceTimerRef.current = setTimeout(executeStreamLoad, debounceMs);
+      } else {
+        executeStreamLoad();
+      }
+    },
+    [fetchMixRecommendations, isTrackAlreadyPlayed, markTrackPlayed, syncMixQueueState]
+  );
+
+  // Advance forward to the next guaranteed-unplayed track in YouTube Mix
+  const advanceToNextMixTrack = useCallback(
+    async (fromEnded: boolean = false) => {
+      // 1. If user had navigated backward with Prev, step forward through history first
+      if (!fromEnded && historyCursorRef.current < historyStackRef.current.length - 1) {
+        historyCursorRef.current += 1;
+        const forwardItem = historyStackRef.current[historyCursorRef.current];
+        if (forwardItem) {
+          startTrackInternal(forwardItem, {
+            isNewSeed: false,
+            recordInHistory: false,
+            debounceMs: 180,
+          });
           return;
         }
       }
-    } catch {
-      // Continue below
-    }
 
-    if (typeof window !== 'undefined' && (window as any).electronAPI?.getFullAudioUrl) {
-      loadStreamTrack(trimmed, trimmed, 'YouTube Full Audio', undefined, 210);
-      return;
-    }
+      // 2. Pop next unplayed track from mixQueueRef
+      const pullNextUnplayed = (): MixQueueItem | null => {
+        const remaining = [...mixQueueRef.current];
+        const curPrimary = currentTrackRef.current
+          ? normalizePrimaryArtist(currentTrackRef.current.artist, currentTrackRef.current.title)
+          : '';
 
-    playChiptuneTrack(0);
-  }, [audio, loadStreamTrack, playChiptuneTrack]);
+        // Prefer an unplayed track whose artist differs from the song that just played
+        let idx = remaining.findIndex(
+          (item) =>
+            !isTrackAlreadyPlayed(item) &&
+            normalizePrimaryArtist(item.artist, item.title) !== curPrimary
+        );
+        if (idx === -1) {
+          idx = remaining.findIndex((item) => !isTrackAlreadyPlayed(item));
+        }
+        if (idx === -1) return null;
 
-  const loadYouTubeTrack = useCallback((urlOrId: string, title?: string, artist?: string) => {
-    // Route YouTube URLs or searches through full audio stream player so it plays full song from 0:00 with real controls!
-    loadStreamTrack(urlOrId.trim(), title || 'YouTube Full Audio', artist || 'YouTube Music');
-  }, [loadStreamTrack]);
+        const [picked] = remaining.splice(idx, 1);
+        const cleaned = remaining.filter((item) => !isTrackAlreadyPlayed(item));
+        syncMixQueueState(cleaned);
+        return picked;
+      };
 
-  const loadSpotifyTrack = useCallback(async (urlOrId: string, title?: string) => {
-    audio.playPixelPowerUp();
-    const raw = urlOrId.trim();
+      let nextTrack = pullNextUnplayed();
 
-    // If user pasted a Spotify URL, resolve exact song title & thumbnail via Spotify oEmbed API and play full track!
-    if (raw.includes('spotify.com/')) {
+      if (nextTrack) {
+        startTrackInternal(nextTrack, {
+          isNewSeed: false,
+          recordInHistory: true,
+          debounceMs: fromEnded ? 0 : 180,
+        });
+        return;
+      }
+
+      // 3. If Mix queue is still loading or ran dry, await/fetch fresh YouTube Mix tracks
+      const waitToken = ++activeLoadTokenRef.current;
+      setMusic((prev) => ({ ...prev, isLoadingAudio: true, isPlaying: true }));
+
+      let refreshedQueue: MixQueueItem[] = [];
+      if (pendingMixFetchRef.current) {
+        refreshedQueue = await pendingMixFetchRef.current;
+      }
+      if (refreshedQueue.length === 0) {
+        const seed =
+          currentTrackRef.current ||
+          STARTER_YOUTUBE_SEEDS.find((s) => !isTrackAlreadyPlayed(s)) ||
+          STARTER_YOUTUBE_SEEDS[0];
+        refreshedQueue = await fetchMixRecommendations(seed, false);
+      }
+
+      if (waitToken !== activeLoadTokenRef.current) return;
+
+      nextTrack = pullNextUnplayed();
+      if (nextTrack) {
+        startTrackInternal(nextTrack, {
+          isNewSeed: false,
+          recordInHistory: true,
+          debounceMs: 0,
+        });
+      } else {
+        // Fallback to any unplayed starter seed if completely offline/empty
+        const fallbackSeed = STARTER_YOUTUBE_SEEDS.find((s) => !isTrackAlreadyPlayed(s));
+        if (fallbackSeed) {
+          startTrackInternal(fallbackSeed, {
+            isNewSeed: true,
+            recordInHistory: true,
+            debounceMs: 0,
+          });
+        } else {
+          setMusic((prev) => ({ ...prev, isLoadingAudio: false, isPlaying: false }));
+        }
+      }
+    },
+    [fetchMixRecommendations, isTrackAlreadyPlayed, startTrackInternal, syncMixQueueState]
+  );
+
+  useEffect(() => {
+    advanceMixNextRef.current = advanceToNextMixTrack;
+  }, [advanceToNextMixTrack]);
+
+  const loadStreamTrack = useCallback(
+    (
+      audioUrl: string,
+      title: string,
+      artist: string,
+      albumArt?: string,
+      durationSec?: number
+    ) => {
+      audio.playPixelClick();
+      const vid = extractYouTubeId(audioUrl);
+      startTrackInternal(
+        {
+          url: audioUrl,
+          videoId: vid,
+          title: title || 'Online Music Stream',
+          artist: artist || 'YouTube Music',
+          art:
+            albumArt ||
+            (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : DEFAULT_FALLBACK_ART),
+          duration: durationSec || 210,
+        },
+        {
+          isNewSeed: true,
+          recordInHistory: true,
+          debounceMs: 0,
+        }
+      );
+    },
+    [audio, startTrackInternal]
+  );
+
+  const searchAndPlayMusic = useCallback(
+    async (query: string) => {
+      const trimmed = query.trim();
+      if (!trimmed) return;
+      audio.playPixelClick();
+
+      // Search exact song on YouTube first, play ONLY top match as seed (do NOT dump search duplicates into mixQueue!)
+      if (typeof window !== 'undefined' && (window as any).electronAPI?.searchMultiSource) {
+        try {
+          const ytItems = await (window as any).electronAPI.searchMultiSource(trimmed);
+          if (Array.isArray(ytItems) && ytItems.length > 0) {
+            const top = ytItems[0];
+            startTrackInternal(
+              {
+                url: top.urlOrId,
+                videoId: top.videoId || extractYouTubeId(top.urlOrId),
+                title: top.title,
+                artist: top.artist,
+                art: top.art,
+                duration: top.durationSec || 210,
+              },
+              {
+                isNewSeed: true,
+                recordInHistory: true,
+                debounceMs: 0,
+              }
+            );
+            return;
+          }
+        } catch {}
+      }
+
       try {
-        const cleanUrl = raw.split('?')[0];
-        const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(cleanUrl)}`);
+        const res = await fetch(
+          `https://itunes.apple.com/search?term=${encodeURIComponent(
+            trimmed
+          )}&media=music&entity=song&limit=3`
+        );
         const data = await res.json();
-        if (data?.title) {
-          loadStreamTrack(data.title, data.title, 'Spotify Full Stream', data.thumbnail_url, 210);
-          return;
+        if (data?.results && data.results.length > 0) {
+          const track = data.results.find((r: any) => r.trackName) || data.results[0];
+          if (track) {
+            const fullDur = track.trackTimeMillis ? Math.round(track.trackTimeMillis / 1000) : 210;
+            loadStreamTrack(
+              `${track.artistName} - ${track.trackName}`,
+              track.trackName || trimmed,
+              track.artistName || 'Online Artist',
+              track.artworkUrl100,
+              fullDur
+            );
+            return;
+          }
         }
       } catch {}
-    }
 
-    if (title && title !== 'Custom Spotify Track') {
-      loadStreamTrack(title, title, 'Spotify Full Stream', undefined, 210);
-      return;
-    }
+      loadStreamTrack(trimmed, trimmed, 'YouTube Music', undefined, 210);
+    },
+    [audio, loadStreamTrack, startTrackInternal]
+  );
 
-    stopAllEngines();
-    let trackId = raw;
-    if (trackId.includes('open.spotify.com/track/')) {
-      const match = trackId.match(/track\/([^?&]+)/);
-      if (match) trackId = match[1];
-    }
-    setSpotifyTrackId(trackId);
-    setMusicSourceState('spotify');
-    setMusic({
-      id: trackId,
-      title: title || 'Spotify Track',
-      artist: 'Spotify Player',
-      album: 'Spotify Web',
-      albumArt: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=200&auto=format&fit=crop&q=80',
-      duration: 210,
-      currentTime: 0,
-      isPlaying: true,
-    });
-  }, [audio, stopAllEngines, loadStreamTrack]);
+  const loadYouTubeTrack = useCallback(
+    (urlOrId: string, title?: string, artist?: string) => {
+      loadStreamTrack(urlOrId.trim(), title || 'YouTube Audio', artist || 'YouTube Music');
+    },
+    [loadStreamTrack]
+  );
+
+  const loadSpotifyTrack = useCallback(
+    async (urlOrId: string, title?: string) => {
+      audio.playPixelClick();
+      const raw = urlOrId.trim();
+
+      if (raw.includes('spotify.com/')) {
+        try {
+          const cleanUrl = raw.split('?')[0];
+          const res = await fetch(
+            `https://open.spotify.com/oembed?url=${encodeURIComponent(cleanUrl)}`
+          );
+          const data = await res.json();
+          if (data?.title) {
+            loadStreamTrack(data.title, data.title, 'Spotify Stream', data.thumbnail_url, 210);
+            return;
+          }
+        } catch {}
+      }
+
+      if (title && title !== 'Custom Spotify Track') {
+        loadStreamTrack(title, title, 'Spotify Stream', undefined, 210);
+        return;
+      }
+
+      stopAllEngines();
+      let trackId = raw;
+      if (trackId.includes('open.spotify.com/track/')) {
+        const match = trackId.match(/track\/([^?&]+)/);
+        if (match) trackId = match[1];
+      }
+      setSpotifyTrackId(trackId);
+      setMusicSourceState('spotify');
+      setMusic({
+        id: trackId,
+        title: title || 'Spotify Track',
+        artist: 'Spotify Player',
+        album: 'Spotify Web',
+        albumArt:
+          'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=200&auto=format&fit=crop&q=80',
+        duration: 210,
+        currentTime: 0,
+        isPlaying: true,
+      });
+    },
+    [audio, stopAllEngines, loadStreamTrack]
+  );
 
   const togglePlayPause = useCallback(() => {
     audio.playPixelClick();
     if (!music.title) {
-      const first = streamPlaylistRef.current[0];
-      loadStreamTrack(first.url, first.title, first.artist, first.art);
+      const first =
+        STARTER_YOUTUBE_SEEDS.find((s) => !isTrackAlreadyPlayed(s)) || STARTER_YOUTUBE_SEEDS[0];
+      startTrackInternal(first, {
+        isNewSeed: true,
+        recordInHistory: true,
+        debounceMs: 0,
+      });
       return;
     }
-    if (musicSource === 'chiptune') {
-      chiptuneEngine.togglePlayPause();
-    } else if (musicSource === 'stream' && htmlAudioRef.current) {
+    if (musicSource === 'stream' && htmlAudioRef.current) {
+      if (music.isLoadingAudio) return;
       if (htmlAudioRef.current.paused) {
         htmlAudioRef.current.play().catch(() => {});
       } else {
@@ -651,67 +1062,90 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } else {
       setMusic((prev) => ({ ...prev, isPlaying: !prev.isPlaying }));
     }
-  }, [audio, musicSource, music.title, music.isPlaying, loadStreamTrack]);
+  }, [
+    audio,
+    musicSource,
+    music.title,
+    music.isPlaying,
+    music.isLoadingAudio,
+    isTrackAlreadyPlayed,
+    startTrackInternal,
+  ]);
 
   const skipTrack = useCallback(
     (direction: 'next' | 'prev') => {
-      audio.playPixelPowerUp();
-      if (musicSource === 'chiptune') {
-        if (direction === 'next') {
-          chiptuneEngine.nextTrack();
-        } else {
-          chiptuneEngine.prevTrack();
+      audio.playPixelClick();
+
+      if (direction === 'prev') {
+        // If > 4 seconds into song and no earlier history, or > 6 seconds in, restart current song cleanly
+        if (
+          htmlAudioRef.current &&
+          htmlAudioRef.current.currentTime > 5 &&
+          historyCursorRef.current <= 0
+        ) {
+          htmlAudioRef.current.currentTime = 0;
+          setMusic((prev) => ({ ...prev, currentTime: 0 }));
+          return;
         }
-      } else {
-        const list = streamPlaylistRef.current;
-        if (list.length > 0) {
-          const delta = direction === 'next' ? 1 : -1;
-          streamIdxRef.current = (streamIdxRef.current + delta + list.length) % list.length;
-          const nextItem = list[streamIdxRef.current];
-          loadStreamTrack(nextItem.url, nextItem.title, nextItem.artist, nextItem.art, nextItem.duration);
+        if (historyCursorRef.current > 0) {
+          historyCursorRef.current -= 1;
+          const prevItem = historyStackRef.current[historyCursorRef.current];
+          if (prevItem) {
+            startTrackInternal(prevItem, {
+              isNewSeed: false,
+              recordInHistory: false,
+              debounceMs: 180,
+            });
+            return;
+          }
         }
+        if (htmlAudioRef.current) {
+          htmlAudioRef.current.currentTime = 0;
+          setMusic((prev) => ({ ...prev, currentTime: 0 }));
+        }
+        return;
       }
+
+      // Direction === 'next': advance smoothly through YouTube Mix without repeating any played song
+      advanceToNextMixTrack(false);
     },
-    [audio, musicSource, loadStreamTrack]
+    [audio, advanceToNextMixTrack, startTrackInternal]
   );
 
   const seekTrack = useCallback(
     (progressRatio: number) => {
       audio.playPixelSelect();
-      if (musicSource === 'chiptune') {
-        chiptuneEngine.seek(progressRatio);
-      } else if (musicSource === 'stream' && htmlAudioRef.current) {
+      if (musicSource === 'stream' && htmlAudioRef.current && !music.isLoadingAudio) {
         const dur =
           Number.isFinite(htmlAudioRef.current.duration) && htmlAudioRef.current.duration > 0
             ? htmlAudioRef.current.duration
             : music.duration || 200;
-        htmlAudioRef.current.currentTime = Math.max(0, Math.min(dur, progressRatio * dur));
+        const nextTime = Math.max(0, Math.min(dur, progressRatio * dur));
+        htmlAudioRef.current.currentTime = nextTime;
+        setMusic((prev) => ({ ...prev, currentTime: Math.floor(nextTime) }));
       }
     },
-    [audio, musicSource, music.duration]
+    [audio, musicSource, music.duration, music.isLoadingAudio]
   );
 
-  const setMusicVolume = useCallback(
-    (vol: number) => {
-      setMusicVolumeState(vol);
-      chiptuneEngine.setVolume(vol);
-      if (htmlAudioRef.current) {
-        htmlAudioRef.current.volume = Math.max(0, Math.min(1, vol));
-      }
-      const iframe = document.getElementById('youtube-island-player') as HTMLIFrameElement | null;
-      if (iframe && iframe.contentWindow) {
-        iframe.contentWindow.postMessage(
-          JSON.stringify({
-            event: 'command',
-            func: 'setVolume',
-            args: [Math.round(vol * 100)],
-          }),
-          '*'
-        );
-      }
-    },
-    []
-  );
+  const setMusicVolume = useCallback((vol: number) => {
+    const clamped = Math.max(0, Math.min(1, vol));
+    setMusicVolumeState(clamped);
+    if (htmlAudioRef.current) {
+      htmlAudioRef.current.volume = clamped;
+    }
+    const iframe = document.getElementById('youtube-island-player') as HTMLIFrameElement | null;
+    if (iframe && iframe.contentWindow) {
+      iframe.contentWindow.postMessage(
+        JSON.stringify({
+          event: 'command',
+          func: 'setVolume',
+          args: [Math.round(clamped * 100)],
+        }),
+        '*'
+      );
+    }
+  }, []);
 
   // Call active timer ticker
   useEffect(() => {
@@ -766,7 +1200,8 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       audio.playPixelPowerUp();
       setTimer((prev) => ({
         ...prev,
-        remainingSeconds: seconds !== undefined ? seconds : prev.remainingSeconds || prev.initialSeconds,
+        remainingSeconds:
+          seconds !== undefined ? seconds : prev.remainingSeconds || prev.initialSeconds,
         initialSeconds: seconds !== undefined ? seconds : prev.initialSeconds,
         isRunning: true,
       }));
@@ -831,7 +1266,8 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       audio.playPixelCoin();
       setAirdrop({
         senderName: 'Sarah Jenkins',
-        senderAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=160&auto=format&fit=crop&q=80',
+        senderAvatar:
+          'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=160&auto=format&fit=crop&q=80',
         fileName: fileName || 'legendary_pixel_loot.dng',
         fileSize: '34.2 MB',
         fileType: 'archive',
@@ -900,11 +1336,11 @@ export const IslandProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setMusicSource,
         youtubeVideoId,
         spotifyTrackId,
+        mixQueue,
         loadYouTubeTrack,
         loadSpotifyTrack,
         loadStreamTrack,
         searchAndPlayMusic,
-        playChiptuneTrack,
         call,
         setCall,
         acceptCall,

@@ -116,8 +116,8 @@ export const DynamicIsland: React.FC = () => {
   // Notify Electron of size change so the desktop window bounds adjust dynamically (expand window when right-click settings menu is open!)
   useEffect(() => {
     if (typeof window !== 'undefined' && (window as any).electronAPI?.setIslandSize) {
-      const targetW = contextMenuOpen ? Math.max(currentDimensions.width, 470) : currentDimensions.width;
-      const targetH = contextMenuOpen ? currentDimensions.height + 280 : currentDimensions.height;
+      const targetW = contextMenuOpen ? Math.max(currentDimensions.width, 505) : currentDimensions.width;
+      const targetH = contextMenuOpen ? currentDimensions.height + 460 : currentDimensions.height;
       (window as any).electronAPI.setIslandSize(targetW, targetH);
     }
   }, [currentDimensions.width, currentDimensions.height, contextMenuOpen]);
@@ -159,7 +159,6 @@ export const DynamicIsland: React.FC = () => {
     <div className="relative flex justify-center items-start pt-2 w-full z-50 pointer-events-auto">
       <motion.div
         ref={containerRef}
-        layout
         onClick={handleIslandClick}
         initial={false}
         animate={{
@@ -176,6 +175,7 @@ export const DynamicIsland: React.FC = () => {
         className={`relative flex items-center justify-center overflow-hidden cursor-pointer select-none transition-colors duration-300 ${getThemeStyles()}`}
         style={{
           transformOrigin: 'top center',
+          willChange: 'width, height, border-radius',
         }}
       >
         <AnimatePresence mode="wait">

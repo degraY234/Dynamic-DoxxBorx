@@ -268,13 +268,8 @@ export const MascotBuddy: React.FC<MascotBuddyProps> = ({
           {/* Floor Soft Shadow */}
           <ellipse cx="40" cy="71" rx="22" ry="4.5" fill="rgba(0,0,0,0.4)" />
 
-          {/* Wagging Fluffy Cat Tail */}
-          <motion.path
-            d="M 55 60 Q 73 56 71 40 Q 69 31 63 36"
-            fill="none"
-            stroke={palette.patchColor || palette.furMain}
-            strokeWidth="6.5"
-            strokeLinecap="round"
+          {/* Wagging Fluffy Cat Tail (wrapped in motion.g to avoid SVG path d attribute interpolation bugs) */}
+          <motion.g
             animate={{
               rotate: isPlaying ? [-8, 10, -8] : [-3, 4, -3],
             }}
@@ -284,7 +279,15 @@ export const MascotBuddy: React.FC<MascotBuddyProps> = ({
               duration: isPlaying ? 0.65 : 2.4,
               ease: 'easeInOut',
             }}
-          />
+          >
+            <path
+              d="M 55 60 Q 73 56 71 40 Q 69 31 63 36"
+              fill="none"
+              stroke={palette.patchColor || palette.furMain}
+              strokeWidth="6.5"
+              strokeLinecap="round"
+            />
+          </motion.g>
 
           {/* Plump Sitting Cat Torso */}
           <path

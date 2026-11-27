@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { chiptuneEngine } from '../../utils/chiptuneEngine';
 
 interface WaveformProps {
   isPlaying: boolean;
@@ -27,25 +26,13 @@ export const Waveform: React.FC<WaveformProps> = ({
     let tick = 0;
     const update = () => {
       tick += 0.14;
-      const data = chiptuneEngine.getFrequencyData();
-      const hasChiptuneSignal = data && data.some((v) => v > 0);
-      if (hasChiptuneSignal) {
-        const step = Math.max(1, Math.floor(data.length / barCount));
-        const newBars = Array.from({ length: barCount }).map((_, i) => {
-          const val = data[i * step] || 0;
-          return Math.max(4, Math.min(22, Math.round((val / 255) * 20) + 4));
-        });
-        setFreqBars(newBars);
-      } else {
-        // Organic dynamic audio spectrum animation for live streams
-        const newBars = Array.from({ length: barCount }).map((_, i) => {
-          const wave1 = Math.sin(tick + i * 1.15) * 0.5 + 0.5;
-          const wave2 = Math.cos(tick * 1.4 - i * 0.85) * 0.5 + 0.5;
-          const combined = (wave1 * 0.6 + wave2 * 0.4);
-          return Math.max(5, Math.min(22, Math.round(combined * 17) + 5));
-        });
-        setFreqBars(newBars);
-      }
+      const newBars = Array.from({ length: barCount }).map((_, i) => {
+        const wave1 = Math.sin(tick + i * 1.15) * 0.5 + 0.5;
+        const wave2 = Math.cos(tick * 1.4 - i * 0.85) * 0.5 + 0.5;
+        const combined = wave1 * 0.6 + wave2 * 0.4;
+        return Math.max(5, Math.min(22, Math.round(combined * 17) + 5));
+      });
+      setFreqBars(newBars);
       animId = requestAnimationFrame(update);
     };
 

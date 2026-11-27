@@ -24,7 +24,7 @@ export const PlaygroundControls: React.FC = () => {
 
   const modes: { id: IslandMode; label: string; icon: React.ReactNode; color: string }[] = [
     { id: 'idle', label: 'Idle Notch', icon: <Minimize2 className="w-4 h-4" />, color: 'text-neutral-400' },
-    { id: 'music', label: 'Music Stream & Synth', icon: <Music className="w-4 h-4" />, color: 'text-pink-400' },
+    { id: 'music', label: 'Music Stream & Mix', icon: <Music className="w-4 h-4" />, color: 'text-pink-400' },
     { id: 'timer', label: 'Arcade Timer', icon: <Timer className="w-4 h-4" />, color: 'text-amber-400' },
   ];
 
@@ -38,7 +38,7 @@ export const PlaygroundControls: React.FC = () => {
             Dynamic Island Controller
           </h3>
           <p className={`text-neutral-400 mt-1 ${isPixel ? 'text-[8px]' : 'text-xs'}`}>
-            Interactive Widgets, Real Chiptune Audio Synth, and Retro SFX Soundboard.
+            Interactive Widgets, YouTube Radio Mix Audio, and Retro SFX Soundboard.
           </p>
         </div>
 

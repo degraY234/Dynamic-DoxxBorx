@@ -17,6 +17,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getFullAudioUrl: (queryOrUrl) => {
     return ipcRenderer.invoke('get-full-audio-url', queryOrUrl);
   },
+  prefetchAudioUrl: (queryOrUrl) => {
+    return ipcRenderer.invoke('prefetch-audio-url', queryOrUrl);
+  },
+  getYouTubeMix: (payload) => {
+    return ipcRenderer.invoke('get-youtube-mix', payload);
+  },
   searchMultiSource: (query) => {
     return ipcRenderer.invoke('search-multi-source', query);
   },

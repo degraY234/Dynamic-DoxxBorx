@@ -332,8 +332,8 @@ const DesktopFloatingOverlay: React.FC = () => {
   } = useIslandContext();
 
   const modes: { id: IslandMode; label: string; icon: React.ReactNode }[] = [
-    { id: 'music', label: 'Musik Player', icon: <Music className="w-3.5 h-3.5 text-pink-400" /> },
-    { id: 'timer', label: 'Focus Timer', icon: <Timer className="w-3.5 h-3.5 text-amber-400" /> },
+    { id: 'music', label: 'Musik Player', icon: <Music className="w-3.5 h-3.5 shrink-0 text-pink-400" /> },
+    { id: 'timer', label: 'Focus Timer', icon: <Timer className="w-3.5 h-3.5 shrink-0 text-amber-400" /> },
     { id: 'idle', label: 'Mode Kecil', icon: <MinusPillIcon /> },
   ];
 
@@ -402,149 +402,157 @@ const DesktopFloatingOverlay: React.FC = () => {
         audio.playPixelClick();
         setContextMenuOpen((prev) => !prev);
       }}
-      className="w-full h-full flex flex-col items-center justify-start overflow-hidden bg-transparent select-none relative pt-1"
+      className="w-full h-screen flex flex-col items-center justify-start overflow-hidden bg-transparent select-none relative pt-1 pb-5 px-4"
     >
       {/* THE FLOATING DYNAMIC ISLAND DIRECTLY ON DESKTOP */}
-      <div className="relative z-50 flex flex-col items-center">
+      <div className="relative z-50 shrink-0 flex flex-col items-center">
         <DynamicIsland />
       </div>
 
-      {/* SLEEK SOLID RIGHT-CLICK SETTINGS PANEL (100% Opaque, Theme-Synced, Never Clipped!) */}
+      {/* SLEEK SOLID RIGHT-CLICK SETTINGS PANEL (Scrollable, Responsive, Never Clipped!) */}
       {contextMenuOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`mt-2 z-50 w-[445px] max-w-[95vw] p-4 rounded-3xl border-2 text-xs text-white animate-in zoom-in-95 duration-150 space-y-3 ${getSettingsPanelStyle()}`}
+          onWheel={(e) => e.stopPropagation()}
+          className={`mt-2.5 z-50 w-[500px] max-w-full min-h-0 flex flex-col rounded-3xl border-2 text-xs text-white overflow-hidden animate-in zoom-in-95 duration-150 ${getSettingsPanelStyle()}`}
         >
-          {/* Header */}
-          <div className="flex items-center justify-between pb-2.5 border-b border-white/15">
+          {/* Sticky Header */}
+          <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-white/15 bg-black/20">
             <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-xl bg-gradient-to-tr from-pink-500 to-cyan-400 text-black flex items-center justify-center font-extrabold text-xs shadow-[0_0_12px_rgba(236,72,153,0.5)]">
+              <span className="w-6 h-6 rounded-xl bg-gradient-to-tr from-pink-500 to-cyan-400 text-black flex items-center justify-center font-extrabold text-xs shadow-[0_0_12px_rgba(236,72,153,0.5)] shrink-0">
                 ⚡
               </span>
               <div>
                 <h4 className="font-bold text-white text-xs leading-none tracking-wide">
                   CONTROL CENTER ISLAND
                 </h4>
-                <p className="text-[9px] text-cyan-300/90 mt-0.5 font-medium">
-                  Klik kanan pada Island untuk buka / tutup menu
+                <p className="text-[9.5px] text-cyan-300/90 mt-1 font-medium">
+                  Klik kanan pada Island untuk buka / tutup • Scroll ke bawah untuk semua opsi
                 </p>
               </div>
             </div>
             <button
               onClick={() => setContextMenuOpen(false)}
-              className="p-1.5 rounded-xl bg-[#1e1e2a] hover:bg-pink-500 text-neutral-300 hover:text-black border border-white/15 transition-all"
+              title="Tutup Control Center"
+              className="p-1.5 rounded-xl bg-[#1e1e2a] hover:bg-pink-500 text-neutral-300 hover:text-black border border-white/15 transition-all shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {/* 1. Mode Switcher & Auto-Play Mix */}
-          <div className="grid grid-cols-4 gap-1.5">
-            {modes.map((m) => (
+          {/* Scrollable Content Body */}
+          <div className="flex-1 min-h-0 max-h-[320px] overflow-y-auto overscroll-contain custom-control-scroll px-4 py-3 space-y-3.5">
+            {/* 1. Mode Switcher & Auto-Play Mix */}
+            <div className="grid grid-cols-4 gap-2">
+              {modes.map((m) => {
+                const isActive = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => handleSelectMode(m.id)}
+                    className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[10px] whitespace-nowrap transition-all border ${
+                      isActive
+                        ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-black font-bold border-pink-300 shadow-[0_0_14px_rgba(236,72,153,0.45)] [&_svg]:!text-black'
+                        : 'bg-[#181824] hover:bg-[#222233] text-neutral-200 border-white/10'
+                    }`}
+                  >
+                    {m.icon}
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
+
               <button
-                key={m.id}
-                onClick={() => handleSelectMode(m.id)}
-                className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[10px] transition-all border ${
-                  mode === m.id
-                    ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-black font-extrabold border-pink-300 shadow-[0_0_14px_rgba(236,72,153,0.45)]'
-                    : 'bg-[#181824] hover:bg-[#222233] text-neutral-200 border-white/10'
+                onClick={() => {
+                  audio.playPixelCoin();
+                  setAutoPlayMix(!autoPlayMix);
+                }}
+                className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[10px] whitespace-nowrap font-bold transition-all border ${
+                  autoPlayMix
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-black border-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.4)]'
+                    : 'bg-[#181824] text-neutral-400 border-white/10 hover:text-white'
                 }`}
+                title="Otomatis putar lagu berikutnya seperti YouTube Mix"
               >
-                {m.icon}
-                <span className="truncate">{m.label}</span>
+                <Radio className="w-3.5 h-3.5 shrink-0" />
+                <span>{autoPlayMix ? 'Mix: ON' : 'Mix: OFF'}</span>
               </button>
-            ))}
+            </div>
 
-            <button
-              onClick={() => {
-                audio.playPixelCoin();
-                setAutoPlayMix(!autoPlayMix);
-              }}
-              className={`flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[10px] font-bold transition-all border ${
-                autoPlayMix
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-black border-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.4)]'
-                  : 'bg-[#181824] text-neutral-400 border-white/10 hover:text-white'
-              }`}
-              title="Otomatis putar lagu berikutnya seperti YouTube Mix"
-            >
-              <Radio className="w-3 h-3" />
-              <span>{autoPlayMix ? 'Mix: ON' : 'Mix: OFF'}</span>
-            </button>
-          </div>
+            {/* 2. Animated Cat Character Selector */}
+            <div className="space-y-2 pt-2.5 border-t border-white/15">
+              <span className="text-[9.5px] text-pink-300 uppercase font-extrabold tracking-wider flex items-center gap-1.5 px-0.5">
+                <Cat className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                <span>Karakter Kucing Animasi (6 Pilihan):</span>
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {catOptions.map((c) => {
+                  const active = catVariant === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      onClick={() => {
+                        audio.playPixelCoin();
+                        setCatVariant(c.id);
+                      }}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-left text-[10.5px] whitespace-nowrap transition-all border ${
+                        active
+                          ? 'bg-gradient-to-r from-pink-500/40 to-purple-600/40 text-white font-bold border-pink-400 shadow-[0_0_12px_rgba(236,72,153,0.35)]'
+                          : 'bg-[#161622] hover:bg-[#202030] text-neutral-200 border-white/10'
+                      }`}
+                    >
+                      <span className="shrink-0 text-xs">{c.badge}</span>
+                      <span>{c.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          {/* 2. Animated Cat Character Selector */}
-          <div className="space-y-1.5 pt-1.5 border-t border-white/15">
-            <span className="text-[9px] text-pink-300 uppercase font-extrabold tracking-wider flex items-center gap-1.5 px-0.5">
-              <Cat className="w-3.5 h-3.5 text-pink-400" />
-              <span>Karakter Kucing Animasi (6 Pilihan):</span>
-            </span>
-            <div className="grid grid-cols-3 gap-1.5">
-              {catOptions.map((c) => {
-                const active = catVariant === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => {
-                      audio.playPixelCoin();
-                      setCatVariant(c.id);
-                    }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-left text-[10px] transition-all border ${
-                      active
-                        ? 'bg-gradient-to-r from-pink-500/40 to-purple-600/40 text-white font-bold border-pink-400 shadow-[0_0_12px_rgba(236,72,153,0.35)]'
-                        : 'bg-[#161622] hover:bg-[#202030] text-neutral-200 border-white/10'
-                    }`}
-                  >
-                    <span>{c.badge}</span>
-                    <span className="truncate">{c.label}</span>
-                  </button>
-                );
-              })}
+            {/* 3. Island Theme Selector (11 Solid Rich Themes - 3 Spacious Columns, Zero Truncation) */}
+            <div className="space-y-2 pt-2.5 border-t border-white/15 pb-1">
+              <span className="text-[9.5px] text-cyan-300 uppercase font-extrabold tracking-wider flex items-center gap-1.5 px-0.5">
+                <Palette className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <span>Tema Warna Solid Island (11 Tema):</span>
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {themes.map((t) => {
+                  const active = theme === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => {
+                        audio.playPixelClick();
+                        setTheme(t.id);
+                      }}
+                      className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-left text-[10px] whitespace-nowrap transition-all border ${
+                        active
+                          ? 'bg-gradient-to-r from-cyan-500 to-sky-400 text-black font-extrabold border-white shadow-[0_0_12px_rgba(34,211,238,0.45)]'
+                          : 'bg-[#161622] hover:bg-[#222234] text-neutral-200 hover:text-white border-white/10'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/60 shadow-sm"
+                        style={{ backgroundColor: t.dot }}
+                      />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          {/* 3. Island Theme Selector (11 Solid Rich Themes) */}
-          <div className="space-y-1.5 pt-1.5 border-t border-white/15">
-            <span className="text-[9px] text-cyan-300 uppercase font-extrabold tracking-wider flex items-center gap-1.5 px-0.5">
-              <Palette className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Tema Warna Solid Island (11 Tema):</span>
-            </span>
-            <div className="grid grid-cols-4 gap-1.5">
-              {themes.map((t) => {
-                const active = theme === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => {
-                      audio.playPixelClick();
-                      setTheme(t.id);
-                    }}
-                    className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-left text-[9px] transition-all truncate border ${
-                      active
-                        ? 'bg-gradient-to-r from-cyan-500 to-sky-400 text-black font-extrabold border-white shadow-[0_0_12px_rgba(34,211,238,0.45)]'
-                        : 'bg-[#161622] hover:bg-[#222234] text-neutral-200 hover:text-white border-white/10'
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/60 shadow-sm"
-                      style={{ backgroundColor: t.dot }}
-                    />
-                    <span className="truncate">{t.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Footer: Sound SFX & Quit */}
-          <div className="pt-2 border-t border-white/15 flex items-center justify-between px-0.5">
+          {/* Sticky Footer: Sound SFX & Quit */}
+          <div className="shrink-0 px-4 py-2.5 border-t border-white/15 bg-black/25 flex items-center justify-between">
             <button
               onClick={() => setSoundEnabled(!soundEnabled)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#181824] hover:bg-[#232334] border border-white/10 text-[10px] text-neutral-200 hover:text-white font-semibold transition-all"
             >
               {soundEnabled ? (
-                <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                <Volume2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               ) : (
-                <VolumeX className="w-3.5 h-3.5 text-red-400" />
+                <VolumeX className="w-3.5 h-3.5 text-red-400 shrink-0" />
               )}
               <span>{soundEnabled ? 'SFX: Aktif' : 'SFX: Mute'}</span>
             </button>
@@ -624,7 +632,7 @@ const IslandAppContent: React.FC = () => {
               </span>
             </h1>
             <p className="text-[11px] text-neutral-400">
-              Interactive Floating Island • 8-Bit Chiptune Synth • Retro Pixel SFX
+              Interactive Floating Island • YouTube Radio Mix • Hi-Fi Audio Stream
             </p>
           </div>
         </div>
@@ -632,7 +640,7 @@ const IslandAppContent: React.FC = () => {
         <div className="flex items-center gap-3 text-xs">
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-neutral-300">
             <Sparkles className="w-3.5 h-3.5 text-pink-400" />
-            <span>Real Chiptune Synth & SFX</span>
+            <span>YouTube Radio Mix & SFX</span>
           </div>
           <button
             onClick={() => setDisplayMode('desktop-hud')}

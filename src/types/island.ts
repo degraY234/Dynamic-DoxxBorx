@@ -15,8 +15,18 @@ export interface SpringConfig {
   mass: number;
 }
 
+export interface MixQueueItem {
+  url: string;
+  videoId?: string;
+  title: string;
+  artist: string;
+  art: string;
+  duration?: number;
+}
+
 export interface MusicTrack {
   id: string;
+  videoId?: string;
   title: string;
   artist: string;
   album: string;
@@ -122,15 +132,15 @@ export interface IslandContextType {
   seekTrack: (progressRatio: number) => void;
   musicVolume: number;
   setMusicVolume: (volume: number) => void;
-  musicSource: 'chiptune' | 'youtube' | 'spotify' | 'stream';
-  setMusicSource: (source: 'chiptune' | 'youtube' | 'spotify' | 'stream') => void;
+  musicSource: 'youtube' | 'spotify' | 'stream';
+  setMusicSource: (source: 'youtube' | 'spotify' | 'stream') => void;
   youtubeVideoId: string;
   spotifyTrackId: string;
+  mixQueue: MixQueueItem[];
   loadYouTubeTrack: (urlOrId: string, title?: string, artist?: string) => void;
   loadSpotifyTrack: (urlOrId: string, title?: string) => void;
   loadStreamTrack: (audioUrl: string, title: string, artist: string, albumArt?: string, durationSec?: number) => void;
   searchAndPlayMusic: (query: string) => Promise<void>;
-  playChiptuneTrack: (trackIndex?: number) => void;
 
   call: CallState;
   setCall: React.Dispatch<React.SetStateAction<CallState>>;
